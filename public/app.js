@@ -367,6 +367,7 @@
       const data = await postJSON("/api/report", { rows, period });
       report = { rows, classifications: data.classifications, todos: data.todos || [], mock: data.mock, missing: data.missing || [] };
       renderReport();
+      resetNextSteps();
       $("#report-result").hidden = false;
       $("#report-result").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
@@ -448,6 +449,7 @@
       ? "1단계 모의 모드: 분류·근거·할 일은 미리 만든 샘플이에요. 개수·합계·평균은 화면이 직접 셌어요."
       : "분류·근거·할 일은 AI가 만들었어요. 개수·합계·평균은 화면이 직접 셌어요." +
         (report.missing.length ? ` AI가 빠뜨린 리뷰 ${report.missing.join(", ")}는 '판단불가'로 두었어요. 직접 확인해 주세요.` : "");
+    updateBoostSource();
   }
 
   $("#r-todos").addEventListener("click", (e) => {
@@ -487,6 +489,135 @@
     toast("리포트를 복사했어요");
   });
 
+  /* ---------------- 리포트 다음 단계: 상세페이지 개선 문구(예방) · 칭찬 리뷰 홍보 문구(홍보) ---------------- */
+  const copyBank = { improve: [], promo: [] };  // 복사 버튼이 가리키는 글
+
+  // 문의 탭에서 불러온 문의 (있으면 상세페이지 개선의 근거로 함께 씀)
+  function loadedInquiries() {
+    return store.get("dapgeul.list.inquiry", []).map((q) => ({ id: q.id, group: q.group, text: q.text }));
+  }
+
+  // 근거 번호 → 원문 (리뷰 또는 문의)
+  function evidenceText(id) {
+    const r = report?.rows.find((x) => x.review_id === id);
+    if (r) return `${id} · 별점 ${r.별점} · ${r.리뷰내용}`;
+    const q = loadedInquiries().find((x) => x.id === id);
+    return q ? `${id} · 문의 · ${q.text}` : id;
+  }
+
+  function evidenceChips(ids) {
+    return `<div class="evidence">근거 ${ids.length}건: ${ids.map((id) =>
+      `<span class="ev" title="${esc(evidenceText(id))}">${esc(id)}</span>`).join("")}</div>`;
+  }
+
+  function copyBtn(kind, text, label = "복사") {
+    copyBank[kind].push(text);
+    return `<button class="btn ghost small-btn" data-copy="${kind}:${copyBank[kind].length - 1}">${label}</button>`;
+  }
+
+  // 개선·홍보 탭: 리포트가 있으면 본문을, 없으면 "리포트를 먼저 만들어 주세요"를 보여 줌
+  function updateBoostSource() {
+    $("#boost-empty").hidden = !!report;
+    $("#boost-body").hidden = !report;
+    if (!report) return;
+    const cls = report.classifications;
+    const praise = cls.filter((c) => c.categories.includes("칭찬")).length;
+    const complaint = cls.filter((c) => c.categories.some((x) => !L.NON_COMPLAINT.includes(x))).length;
+    $("#boost-source").innerHTML =
+      `<b>기준 리포트</b> ${esc($("#report-title").textContent)} ${esc($("#report-range").textContent)} · ` +
+      `리뷰 ${cls.length}건 (불만 ${complaint}건 · 칭찬 ${praise}건) ` +
+      `<button class="link-btn" data-goto-inline="report">리포트 보기</button>`;
+  }
+  $("#boost-source").addEventListener("click", (e) => {
+    if (e.target.closest("[data-goto-inline]")) showView("report");
+  });
+
+  function resetNextSteps() {
+    ["improve", "promo"].forEach((k) => {
+      $(`#${k}-result`).innerHTML = ""; $(`#${k}-errors`).innerHTML = ""; copyBank[k] = [];
+    });
+    const n = loadedInquiries().length;
+    $("#improve-inq").textContent = n
+      ? `문의 답글 탭에서 불러온 문의 ${n}개도 근거로 함께 써요.`
+      : "문의 답글 탭에서 문의를 불러오면 문의도 함께 반영돼요.";
+  }
+
+  async function runStep(kind, url, body, waitText, render) {
+    const btn = $(`#make-${kind}`);
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = isMock ? "만드는 중…" : waitText;
+    $(`#${kind}-errors`).innerHTML = "";
+    try {
+      const data = await postJSON(url, body);
+      copyBank[kind] = [];
+      $(`#${kind}-result`).innerHTML = render(data);
+    } catch (err) {
+      $(`#${kind}-errors`).innerHTML = `<li>${esc(err.message)}</li>`;
+    } finally {
+      btn.disabled = false; btn.textContent = label;
+    }
+  }
+
+  $("#make-improve").addEventListener("click", () => {
+    if (!report) return;
+    runStep("improve", "/api/improve",
+      { rows: report.rows, classifications: report.classifications, inquiries: loadedInquiries(), store: settings },
+      "AI가 개선점을 찾는 중… (30초 안팎)", renderImprove);
+  });
+
+  $("#make-promo").addEventListener("click", () => {
+    if (!report) return;
+    runStep("promo", "/api/promo",
+      { rows: report.rows, classifications: report.classifications, store: settings },
+      "AI가 장점을 찾는 중… (20초 안팎)", renderPromo);
+  });
+
+  function renderImprove(data) {
+    const list = data.suggestions || [];
+    if (!list.length) return '<p class="empty">근거가 충분한 개선점을 찾지 못했어요.</p>';
+    const all = list.map((s, i) => `${i + 1}. [${s.place}] ${s.problem}\n${s.copy}\n(근거: ${s.evidence_ids.join(", ")})`).join("\n\n");
+    return list.map((s, i) => `
+      <div class="suggest">
+        <div class="suggest-head"><span class="tag">${esc(s.place)}</span><b>${i + 1}. ${esc(s.problem)}</b></div>
+        ${evidenceChips(s.evidence_ids)}
+        <div class="quote">${esc(s.copy)}</div>
+        ${s.tip ? `<p class="muted small">함께 하면 좋아요: ${esc(s.tip)}</p>` : ""}
+        ${L.hasBlank(s.copy) ? '<p class="msg warn">[대괄호] 자리는 실제 정보로 채워 주세요.</p>' : ""}
+        ${copyBtn("improve", s.copy, "문구 복사")}
+      </div>`).join("") + `
+      <div class="notice">AI가 리뷰를 보고 만든 제안이에요. 실제 상품 정보와 맞는지 확인하고 고쳐서 올려 주세요.</div>
+      <p class="muted small">${data.mock ? "모의 모드: 미리 만든 샘플 제안이에요. " : ""}근거 번호에 마우스를 올리면 원문이 보여요.</p>
+      ${copyBtn("improve", all, "개선 문구 전체 복사")}`;
+  }
+
+  function renderPromo(data) {
+    const strengths = data.strengths || [];
+    if (!strengths.length) return '<p class="empty">칭찬 리뷰에서 장점을 찾지 못했어요.</p>';
+    const block = (title, text) => text ? `
+      <div class="promo-block"><div class="label-row"><b>${title}</b>${copyBtn("promo", text)}</div>
+      <div class="quote">${esc(text)}</div></div>` : "";
+    const all = [`[상단 문구] ${data.headline}`, `[고객이 꼽은 장점] ${data.detail_copy}`, `[SNS] ${data.sns}`,
+      "장점: " + strengths.map((s) => `${s.keyword}(${s.evidence_ids.join(", ")})`).join(", ")].join("\n");
+    return `
+      <div class="strengths">${strengths.map((s) => `
+        <div class="strength"><span class="kw">${esc(s.keyword)}</span>
+          <span>${esc(s.summary)}</span>${evidenceChips(s.evidence_ids)}</div>`).join("")}</div>
+      ${block("상세페이지 상단 문구", data.headline)}
+      ${block("고객이 꼽은 장점 (상세페이지)", data.detail_copy)}
+      ${block("SNS 문구", data.sns)}
+      <div class="notice">홍보에 쓰기 전에 사실과 맞는지 확인해 주세요. 리뷰 문장을 그대로 옮기지 않았지만, 고객 리뷰를 광고에 활용할 때의 규정은 확인이 필요해요.</div>
+      <p class="muted small">${data.mock ? "모의 모드: 미리 만든 샘플 문구예요. " : ""}'칭찬'으로 분류된 리뷰만 썼어요.</p>
+      ${copyBtn("promo", all, "홍보 문구 전체 복사")}`;
+  }
+
+  // 복사 버튼 (두 카드 공용)
+  $(".next-steps").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-copy]"); if (!b) return;
+    const [kind, i] = b.dataset.copy.split(":");
+    await copyText(copyBank[kind][Number(i)]);
+    toast("복사했어요");
+  });
+
   /* ---------------- 모드 표시 (모의 / AI) ---------------- */
   let isMock = true;
   async function loadStatus() {
@@ -508,6 +639,7 @@
   }
 
   /* ---------------- 시작 ---------------- */
+  updateBoostSource();
   loadStatus();
   fillSettingsForm();
   setPeriod("주간");

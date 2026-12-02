@@ -208,6 +208,29 @@ tr.need-check td { background: var(--alert-bg); }
 .check-line .fail { color: var(--alert); font-weight: 700; }
 #view-report .notice { background: var(--warn-bg); color: var(--warn-text); }
 
+/* 리포트 다음 단계: 예방 · 홍보 */
+.goto-boost { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; background: var(--primary-soft); }
+.goto-boost p { margin: 4px 0 0; }
+.boost-empty { text-align: center; padding: 32px 20px; }
+.boost-empty p { margin: 6px 0 16px; }
+.boost-source { font-size: 14px; background: var(--card); border: 1px dashed var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
+.step-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.step-head h2 { display: inline; margin: 0 0 0 6px; }
+.step-tag { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; vertical-align: middle; }
+.step-tag.prevent { background: var(--primary-soft); color: var(--primary); }
+.step-tag.promote { background: var(--warn-bg); color: var(--warn-text); }
+.suggest { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 12px; }
+.suggest-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.suggest .quote { margin: 8px 0; }
+.evidence { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ev { background: #eef1f0; border-radius: 6px; padding: 1px 6px; cursor: help; color: var(--text); }
+.small-btn { padding: 6px 12px; font-size: 13px; }
+.strengths { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 12px 0; }
+.strength { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.kw { font-weight: 700; color: var(--primary); }
+.promo-block { margin-top: 12px; }
+.promo-block .label-row { align-items: center; margin-bottom: 6px; }
+
 /* 알림 */
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);

@@ -95,6 +95,20 @@ def mock_reply(payload):
 
 # ---------- 리포트 ----------
 
+def not_sample(rows):
+    """가상 리뷰 15행에 없는 리뷰 번호 목록 (모의 모드는 가상 데이터에만 샘플 결과가 있음)"""
+    sample_csv = {}
+    with open(DATA / "sample_reviews.csv", encoding="utf-8") as f:
+        for line in f.read().strip().splitlines()[1:]:
+            parts = line.split(",", 4)
+            sample_csv[parts[0]] = parts[4].strip()
+    return [r.get("review_id", "") for r in rows
+            if sample_csv.get(r.get("review_id")) != (r.get("리뷰내용") or "").strip()]
+
+
+SAMPLE_ONLY = ("모의 모드의 샘플 결과는 '가상 데이터 불러오기'로 넣은 리뷰 15행에만 있어요. "
+               "다른 리뷰는 AI 모드에서 만들어집니다.")
+
 def mock_report(payload):
     rows = payload.get("rows") or []
     if not rows:
@@ -103,15 +117,7 @@ def mock_report(payload):
     sample = load_json("sample_report.json")
     by_id = {c["review_id"]: c for c in sample["classifications"]}
 
-    sample_csv = {}
-    with open(DATA / "sample_reviews.csv", encoding="utf-8") as f:
-        lines = f.read().strip().splitlines()[1:]
-    for line in lines:
-        parts = line.split(",", 4)
-        sample_csv[parts[0]] = parts[4].strip()
-
-    unknown = [r.get("review_id", "") for r in rows
-               if sample_csv.get(r.get("review_id")) != (r.get("리뷰내용") or "").strip()]
+    unknown = not_sample(rows)
     if unknown:
         return 422, {
             "error": "1단계(모의 모드)의 샘플 결과는 '가상 데이터 불러오기'로 넣은 15행에만 있어요. "
@@ -128,12 +134,39 @@ def mock_report(payload):
 
 
 
+# ---------- 차별화 기능: 상세페이지 개선 문구 / 칭찬 리뷰 홍보 문구 ----------
+
+def mock_improve(payload):
+    rows = payload.get("rows") or []
+    if not rows or not_sample(rows):
+        return 422, {"error": SAMPLE_ONLY}
+    # 근거 번호는 지금 넣은 리뷰와 불러온 문의에 있는 것만 남깁니다.
+    valid = {r.get("review_id") for r in rows} | {str(q.get("id")) for q in payload.get("inquiries") or []}
+    out = []
+    for s in load_json("sample_improve.json")["suggestions"]:
+        ids = [x for x in s["evidence_ids"] if x in valid]
+        if ids:
+            out.append({**s, "evidence_ids": ids})
+    return 200, {"suggestions": out, "mock": True}
+
+
+def mock_promo(payload):
+    rows = payload.get("rows") or []
+    if not rows or not_sample(rows):
+        return 422, {"error": SAMPLE_ONLY}
+    sample = load_json("sample_promo.json")
+    sample.pop("_설명", None)
+    return 200, {**sample, "mock": True}
+
+
 # 2단계: 모의 모드가 아니면 ai.py 의 AI 연결을 씁니다.
 if MOCK:
-    ROUTES = {"/api/reply": mock_reply, "/api/report": mock_report}
+    ROUTES = {"/api/reply": mock_reply, "/api/report": mock_report,
+              "/api/improve": mock_improve, "/api/promo": mock_promo}
 else:
     import ai
-    ROUTES = {"/api/reply": ai.ai_reply, "/api/report": ai.ai_report}
+    ROUTES = {"/api/reply": ai.ai_reply, "/api/report": ai.ai_report,
+              "/api/improve": ai.ai_improve, "/api/promo": ai.ai_promo}
 
 
 def mode_status():

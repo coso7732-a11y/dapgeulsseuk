@@ -13,6 +13,7 @@
       <button class="tab active" data-view="review" role="tab">리뷰 답글</button>
       <button class="tab" data-view="inquiry" role="tab">문의 답글</button>
       <button class="tab" data-view="report" role="tab">리포트</button>
+      <button class="tab" data-view="boost" role="tab">개선·홍보</button>
       <button class="tab" data-view="settings" role="tab">내 쇼핑몰 설정</button>
     </nav>
     <span class="badge-mock">확인 중…</span>
@@ -153,6 +154,49 @@
         <div class="notice">원인은 AI가 리뷰 내용을 보고 추정한 거예요. 실제 원인은 사장님이 한 번 더 확인해 주세요.</div>
         <p class="muted small" id="r-mock-note"></p>
         <button class="btn primary" id="copy-report">리포트 전체 복사</button>
+
+        <div class="card goto-boost">
+          <div>
+            <b>다음 단계: 개선·홍보</b>
+            <p class="muted small">이 리포트로 상세페이지 개선 문구와 칭찬 리뷰 홍보 문구를 만들 수 있어요.</p>
+          </div>
+          <button class="btn primary" data-goto="boost">개선·홍보로 가기 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ④ 개선·홍보: 리포트 결과로 상세페이지 개선 문구(예방)와 칭찬 리뷰 홍보 문구(홍보)를 만듦 -->
+    <section id="view-boost" class="view next-steps">
+      <h1>리뷰로 가게를 더 좋게, 쓱</h1>
+      <p class="sub">원인을 알았으니, 같은 불만이 다시 안 생기게 상세페이지를 고치고 좋은 리뷰는 장점으로 알려 보세요.</p>
+
+      <div class="card boost-empty" id="boost-empty">
+        <b>리포트를 먼저 만들어 주세요</b>
+        <p class="muted small">개선 문구와 홍보 문구는 리포트의 분류 결과(불만 리뷰·칭찬 리뷰)를 바탕으로 만들어요.</p>
+        <button class="btn primary" data-goto="report">리포트 만들러 가기</button>
+      </div>
+
+      <div id="boost-body" hidden>
+        <div class="boost-source" id="boost-source"></div>
+        <div class="card step-card" id="improve-card">
+          <div class="step-head">
+            <div><span class="step-tag prevent">예방</span><h2>상세페이지 개선 문구</h2></div>
+            <button class="btn primary" id="make-improve">개선 문구 만들기</button>
+          </div>
+          <p class="muted small">불만 리뷰에서 반복되는 문제를 찾아, 상세페이지 어디에 어떤 문구를 넣으면 좋을지 알려 드려요. <span id="improve-inq"></span></p>
+          <ul class="errors" id="improve-errors" aria-live="polite"></ul>
+          <div id="improve-result"></div>
+        </div>
+
+        <div class="card step-card" id="promo-card">
+          <div class="step-head">
+            <div><span class="step-tag promote">홍보</span><h2>칭찬 리뷰 홍보 문구</h2></div>
+            <button class="btn primary" id="make-promo">홍보 문구 만들기</button>
+          </div>
+          <p class="muted small">칭찬 리뷰에서 고객이 꼽은 장점을 뽑아 상세페이지 강조 문구와 SNS 문구를 만들어 드려요.</p>
+          <ul class="errors" id="promo-errors" aria-live="polite"></ul>
+          <div id="promo-result"></div>
+        </div>
       </div>
     </section>
 
