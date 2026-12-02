@@ -168,6 +168,10 @@ else:
     ROUTES = {"/api/reply": ai.ai_reply, "/api/report": ai.ai_report,
               "/api/improve": ai.ai_improve, "/api/promo": ai.ai_promo}
 
+# 소개 페이지 폼 3개 (모의 모드·AI 모드 모두 같은 저장 기능을 씀)
+import forms  # noqa: E402
+ROUTES["/api/form"] = forms.submit
+
 
 def mode_status():
     if MOCK:

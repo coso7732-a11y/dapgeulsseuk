@@ -8,7 +8,7 @@
   ],
   "functions": {
     "api/*.py": {
-      "includeFiles": "{server.py,ai.py,data/**}"
+      "includeFiles": "{server.py,ai.py,forms.py,data/**}"
     }
   }
 }
