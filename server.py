@@ -101,6 +101,8 @@ SAMPLE_SETS = {
                "improve": "sample_improve.json", "promo": "sample_promo.json"},
     "monthly": {"csv": "sample_reviews_monthly.csv", "report": "sample_report_monthly.json",
                 "improve": "sample_improve_monthly.json", "promo": "sample_promo_monthly.json"},
+    # '지난 기간과 비교' 시연용 10월 데이터 (리포트만 있음)
+    "prev_monthly": {"csv": "sample_reviews_prev_month.csv", "report": "sample_report_prev_month.json"},
 }
 
 
@@ -163,7 +165,7 @@ def mock_report(payload):
 def mock_improve(payload):
     rows = payload.get("rows") or []
     which = which_sample(rows)
-    if not which:
+    if not which or "improve" not in SAMPLE_SETS[which]:
         return 422, {"error": SAMPLE_ONLY}
     # 근거 번호는 지금 넣은 리뷰와 불러온 문의에 있는 것만 남깁니다.
     valid = {r.get("review_id") for r in rows} | {str(q.get("id")) for q in payload.get("inquiries") or []}
@@ -178,7 +180,7 @@ def mock_improve(payload):
 def mock_promo(payload):
     rows = payload.get("rows") or []
     which = which_sample(rows)
-    if not which:
+    if not which or "promo" not in SAMPLE_SETS[which]:
         return 422, {"error": SAMPLE_ONLY}
     sample = load_json(SAMPLE_SETS[which]["promo"])
     sample.pop("_설명", None)

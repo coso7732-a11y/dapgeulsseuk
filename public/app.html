@@ -159,6 +159,21 @@
         <p class="muted small" id="r-mock-note"></p>
         <button class="btn primary" id="copy-report">리포트 전체 복사</button>
 
+        <!-- 검증: 지난 기간과 비교 -->
+        <div class="card" id="compare-card">
+          <div class="step-head">
+            <div><span class="step-tag verify">검증</span><h2>지난 기간과 비교</h2></div>
+          </div>
+          <p class="muted small">고친 뒤 불만이 정말 줄었는지, 지난 리포트와 원인별 건수를 나란히 비교해 봐요.</p>
+          <div class="compare-controls">
+            <select id="compare-select" aria-label="비교할 지난 리포트"></select>
+            <button class="btn ghost" id="compare-history">이 리포트와 비교</button>
+            <button class="btn primary" id="compare-sample">지난달(10월) 가상 데이터와 비교</button>
+          </div>
+          <ul class="errors" id="compare-errors" aria-live="polite"></ul>
+          <div id="compare-result"></div>
+        </div>
+
         <div class="card goto-boost">
           <div>
             <b>다음 단계: 개선·홍보</b>

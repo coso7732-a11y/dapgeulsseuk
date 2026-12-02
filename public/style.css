@@ -267,3 +267,14 @@ tr.need-check td { background: var(--alert-bg); }
 .msg.risky { color: var(--alert); background: var(--alert-bg); padding: 8px 10px; border-radius: 8px; font-weight: 600; }
 .pill.risky { background: var(--alert-bg); color: var(--alert); }
 .id-link { font-weight: 700; color: var(--primary); text-decoration: underline; padding: 0; }
+
+/* 검증: 지난 기간과 비교 */
+.step-tag.verify { background: #eaf7ef; color: #1a7f43; }
+.compare-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.compare-controls select { flex: 1 1 260px; width: auto; }
+.compare-summary { margin: 16px 0 12px; }
+.compare-table td:nth-child(2), .compare-table td:nth-child(3) { white-space: nowrap; }
+.compare-table .good { color: #1a7f43; font-weight: 700; }
+.compare-table .bad { color: var(--alert); font-weight: 700; }
+.compare-table .same { color: var(--muted); }
+.compare-next { margin-top: 14px; padding: 12px 14px; border-radius: 10px; }

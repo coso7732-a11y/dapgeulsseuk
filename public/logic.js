@@ -161,6 +161,29 @@
     return (bannedCsv || "").split(",").map((w) => w.trim()).filter((w) => w && text.includes(w));
   }
 
+  /** 분류 결과 → 원인별 건수 { "배송": 9, ... } (지난 기간과 비교할 때 씀) */
+  function countByCategory(classifications) {
+    const m = {};
+    (classifications || []).forEach((c) => c.categories.forEach((x) => { m[x] = (m[x] || 0) + 1; }));
+    return m;
+  }
+
+  /**
+   * 지난 기간과 이번 기간의 원인별 건수를 비교합니다. (검증)
+   * 돌려주는 값: [{category, prev, cur, diff}] — 불만 원인 먼저(이번 건수 많은 순), 칭찬·판단불가는 뒤에
+   */
+  function comparePeriods(prevCounts, curCounts) {
+    return CATEGORIES
+      .map((cat) => {
+        const prev = prevCounts[cat] || 0, cur = curCounts[cat] || 0;
+        return { category: cat, prev, cur, diff: cur - prev };
+      })
+      .filter((r) => r.prev || r.cur)
+      .sort((x, y) =>
+        NON_COMPLAINT.includes(x.category) - NON_COMPLAINT.includes(y.category) ||
+        y.cur - x.cur || CATEGORIES.indexOf(x.category) - CATEGORIES.indexOf(y.category));
+  }
+
   // 가게 규정에 없으면 함부로 쓰면 안 되는 '약속' 표현 (③ 위험한 약속 경고)
   const RISKY_PHRASES = [
     "환불해 드", "환불해드", "환불 처리해 드", "전액 환불", "보상해 드", "보상해드", "보상", "배상",
@@ -183,7 +206,7 @@
   const api = {
     REQUIRED_COLUMNS, INQUIRY_COLUMNS, CATEGORIES, NON_COMPLAINT,
     parseCSV, validateCSV, aggregate, complaintsOnly, isComplex, needsCheck,
-    checkTotals, averageRating, dateRange, findBanned, hasBlank, findRiskyPromises,
+    checkTotals, averageRating, dateRange, findBanned, hasBlank, findRiskyPromises, countByCategory, comparePeriods,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Logic = api;

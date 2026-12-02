@@ -389,7 +389,7 @@
   }
   $$(".period-btn").forEach((b) => b.addEventListener("click", () => {
     setPeriod(b.dataset.period);
-    if (report) renderReport();
+    if (report) { renderReport(); resetCompare(); }
   }));
 
   function showErrors(list) {
@@ -434,6 +434,8 @@
       report = { rows, classifications: data.classifications, todos: data.todos || [], mock: data.mock, fallback: data.fallback, missing: data.missing || [] };
       renderReport();
       resetNextSteps();
+      saveReportHistory();
+      resetCompare();
       $("#report-result").hidden = false;
       $("#report-result").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
@@ -555,6 +557,116 @@
     if (!report) return;
     await copyText(reportText());
     toast("리포트를 복사했어요");
+  });
+
+  /* ---------------- 검증: 지난 기간과 비교 ---------------- */
+  // 리포트를 만들 때마다 원인별 건수만 이 브라우저에 기록해 두고(최근 10개), 나중에 비교할 때 씀
+  const HISTORY_KEY = "dapgeul.reportHistory";
+
+  function currentReportInfo() {
+    const range = L.dateRange(report.rows);
+    return {
+      period,
+      label: range ? `${fmtDate(range.from)} ~ ${fmtDate(range.to)}` : "기간 모름",
+      total: report.rows.length,
+      counts: L.countByCategory(report.classifications),
+    };
+  }
+
+  function saveReportHistory() {
+    const info = currentReportInfo();
+    const key = `${info.period}|${info.label}|${info.total}`;
+    const list = store.get(HISTORY_KEY, []).filter((h) => `${h.period}|${h.label}|${h.total}` !== key);
+    list.unshift({ ...info, savedAt: new Date().toISOString() });
+    store.set(HISTORY_KEY, list.slice(0, 10));
+  }
+
+  function resetCompare() {
+    $("#compare-result").innerHTML = "";
+    $("#compare-errors").innerHTML = "";
+    const cur = currentReportInfo();
+    // 같은 종류(주간↔주간, 월간↔월간)이면서 이번 리포트가 아닌 것만
+    const others = store.get(HISTORY_KEY, [])
+      .filter((h) => h.period === cur.period && !(h.label === cur.label && h.total === cur.total));
+    const sel = $("#compare-select");
+    sel.innerHTML = others.length
+      ? others.map((h, i) => `<option value="${i}">${esc(h.period)} · ${esc(h.label)} · 리뷰 ${h.total}건</option>`).join("")
+      : '<option value="">아직 저장된 지난 리포트가 없어요</option>';
+    sel.disabled = !others.length;
+    $("#compare-history").disabled = !others.length;
+    sel.dataset.list = JSON.stringify(others);
+    $("#compare-sample").hidden = period !== "월간";  // 시연용 10월 데이터는 월간 비교용
+  }
+
+  function changeText(r) {
+    if (!r.diff) return '<span class="same">변화 없음</span>';
+    // 불만은 줄면 좋고(▼ 초록), 칭찬은 늘면 좋음
+    const good = L.NON_COMPLAINT.includes(r.category) ? r.diff > 0 : r.diff < 0;
+    const cls = r.category === "판단불가" ? "same" : good ? "good" : "bad";
+    return `<span class="${cls}">${r.diff > 0 ? "▲" : "▼"} ${Math.abs(r.diff)}건 ${r.diff > 0 ? "늘었어요" : "줄었어요"}</span>`;
+  }
+
+  function renderCompare(prev) {
+    const cur = currentReportInfo();
+    const rows = L.comparePeriods(prev.counts, cur.counts);
+    const complaints = rows.filter((r) => !L.NON_COMPLAINT.includes(r.category));
+    const down = complaints.filter((r) => r.diff < 0).sort((a, b) => a.diff - b.diff);
+    const up = complaints.filter((r) => r.diff > 0).sort((a, b) => b.diff - a.diff);
+    const name = (r) => `‘${r.category}’(${r.diff > 0 ? "▲" : "▼"}${Math.abs(r.diff)})`;
+    let sentence = "";
+    if (down.length) sentence += `${down.slice(0, 2).map(name).join(", ")} 불만은 줄었`;
+    if (down.length && up.length) sentence += "지만, ";
+    else if (down.length) sentence += "어요.";
+    if (up.length) sentence += `${up.slice(0, 2).map(name).join(", ")}은(는) 늘었어요.`;
+    if (!down.length && !up.length) sentence = "불만 원인별 건수가 지난 리포트와 같아요.";
+
+    $("#compare-result").innerHTML = `
+      <div class="summary-box compare-summary">
+        <b>${esc(prev.label)} → ${esc(cur.label)}</b>
+        <p>${esc(sentence)}</p>
+      </div>
+      <div class="table-wrap"><table class="compare-table">
+        <thead><tr><th>원인</th><th>지난 리포트</th><th>이번 리포트</th><th>변화</th></tr></thead>
+        <tbody>${rows.map((r) => `<tr><td>${esc(r.category)}</td><td>${r.prev}건</td><td>${r.cur}건</td><td>${changeText(r)}</td></tr>`).join("")}</tbody>
+      </table></div>
+      ${up.length ? `<div class="goto-boost compare-next"><span>늘어난 <b>‘${esc(up[0].category)}’</b> 불만은 상세페이지 문구로 줄여 볼 수 있어요.</span>
+        <button class="btn primary small-btn" data-compare-boost>개선·홍보에서 문구 만들기 →</button></div>` : ""}
+      <p class="muted small">리뷰 수: 지난 ${prev.total}건 · 이번 ${cur.total}건${prev.total !== cur.total ? " (리뷰 수가 달라서 건수만으로 비교하면 정확하지 않을 수 있어요)" : ""}. 줄어든 이유가 개선 때문인지는 직접 확인이 필요해요.${prev.sample ? " 지난 리포트는 시연용 가상 데이터예요." : ""}</p>`;
+  }
+
+  $("#compare-history").addEventListener("click", () => {
+    if (!report) return;
+    const list = JSON.parse($("#compare-select").dataset.list || "[]");
+    const prev = list[Number($("#compare-select").value)];
+    if (prev) renderCompare(prev);
+  });
+
+  $("#compare-sample").addEventListener("click", async () => {
+    if (!report) return;
+    const btn = $("#compare-sample");
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = isMock ? "불러오는 중…" : "10월 리뷰를 분석하는 중… (1분 안팎)";
+    $("#compare-errors").innerHTML = "";
+    try {
+      const res = await fetch("/data/sample_reviews_prev_month.csv");
+      if (!res.ok) throw new Error("10월 가상 데이터를 불러오지 못했어요.");
+      const { rows, errors } = L.validateCSV(await res.text());
+      if (errors.length) throw new Error(errors[0]);
+      const data = await postJSON("/api/report", { rows, period: "월간" });
+      const range = L.dateRange(rows);
+      renderCompare({
+        label: `${fmtDate(range.from)} ~ ${fmtDate(range.to)}`, total: rows.length,
+        counts: L.countByCategory(data.classifications), sample: true,
+      });
+    } catch (err) {
+      $("#compare-errors").innerHTML = `<li>${esc(err.message)}</li>`;
+    } finally {
+      btn.disabled = false; btn.textContent = label;
+    }
+  });
+
+  $("#compare-result").addEventListener("click", (e) => {
+    if (e.target.closest("[data-compare-boost]")) showView("boost");
   });
 
   // ④ 리포트 분류표의 리뷰 번호 → 리뷰 답글 화면

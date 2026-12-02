@@ -1,0 +1,308 @@
+{
+  "_설명": "가상 데이터. '지난 기간과 비교' 시연용 10월 샘플 결과입니다. 가상 리뷰 40행(sample_reviews_prev_month.csv, 2026년 10월)에만 맞습니다.",
+  "classifications": [
+    {
+      "review_id": "O01",
+      "categories": [
+        "사이즈·상품정보 불일치"
+      ],
+      "reason": "평소 사이즈보다 작게 옴"
+    },
+    {
+      "review_id": "O02",
+      "categories": [
+        "배송"
+      ],
+      "reason": "배송에 엿새가 걸림"
+    },
+    {
+      "review_id": "O03",
+      "categories": [
+        "배송",
+        "포장"
+      ],
+      "reason": "배송 지연에 상자도 찢어짐"
+    },
+    {
+      "review_id": "O04",
+      "categories": [
+        "칭찬"
+      ],
+      "reason": "재질과 핏에 만족함"
+    },
+    {
+      "review_id": "O05",
+      "categories": [
+        "배송"
+      ],
+      "reason": "예정일보다 사흘 늦게 도착함"
+    },
+    {
+      "review_id": "O06",
+      "categories": [
+        "포장"
+      ],
+      "reason": "완충재가 없어 모서리가 찌그러짐"
+    },
+    {
+      "review_id": "O07",
+      "categories": [
+        "사이즈·상품정보 불일치"
+      ],
+      "reason": "사이즈표와 실제가 다름"
+    },
+    {
+      "review_id": "O08",
+      "categories": [
+        "배송"
+      ],
+      "reason": "상품은 좋지만 배송이 오래 걸림"
+    },
+    {
+      "review_id": "O09",
+      "categories": [
+        "배송",
+        "응대·교환·환불"
+      ],
+      "reason": "배송 지연 문의에 답이 없음"
+    },
+    {
+      "review_id": "O10",
+      "categories": [
+        "칭찬"
+      ],
+      "reason": "색감이 좋아 재구매함"
+    },
+    {
+      "review_id": "O11",
+      "categories": [
+        "상품 품질"
+      ],
+      "reason": "손잡이 마감이 거침"
+    },
+    {
+      "review_id": "O12",
+      "categories": [
+        "배송"
+      ],
+      "reason": "받기까지 일주일이 걸림"
+    },
+    {
+      "review_id": "O13",
+      "categories": [
+        "사이즈·상품정보 불일치"
+      ],
+      "reason": "사진보다 실제 길이가 짧음"
+    },
+    {
+      "review_id": "O14",
+      "categories": [
+        "판단불가"
+      ],
+      "reason": "'그저 그래요'만 있어 원인을 알 수 없음"
+    },
+    {
+      "review_id": "O15",
+      "categories": [
+        "사이즈·상품정보 불일치",
+        "응대·교환·환불"
+      ],
+      "reason": "사이즈가 안 맞고 교환 처리도 느림"
+    },
+    {
+      "review_id": "O16",
+      "categories": [
+        "응대·교환·환불"
+      ],
+      "reason": "환불 문의에 답이 없음"
+    },
+    {
+      "review_id": "O17",
+      "categories": [
+        "배송"
+      ],
+      "reason": "배송이 느림"
+    },
+    {
+      "review_id": "O18",
+      "categories": [
+        "사이즈·상품정보 불일치"
+      ],
+      "reason": "생각보다 품이 큼"
+    },
+    {
+      "review_id": "O19",
+      "categories": [
+        "칭찬"
+      ],
+      "reason": "가격 대비 튼튼함"
+    },
+    {
+      "review_id": "O20",
+      "categories": [
+        "안내 부족"
+      ],
+      "reason": "설명서가 없어 사용법을 모름"
+    },
+    {
+      "review_id": "O21",
+      "categories": [
+        "배송",
+        "포장"
+      ],
+      "reason": "배송 지연에 내용물도 깨짐"
+    },
+    {
+      "review_id": "O22",
+      "categories": [
+        "사이즈·상품정보 불일치"
+      ],
+      "reason": "소매가 너무 김"
+    },
+    {
+      "review_id": "O23",
+      "categories": [
+        "배송"
+      ],
+      "reason": "잘못 배송됐다가 다시 옴"
+    },
+    {
+      "review_id": "O24",
+      "categories": [
+        "칭찬"
+      ],
+      "reason": "세척이 편하고 디자인이 예쁨"
+    },
+    {
+      "review_id": "O25",
+      "categories": [
+        "응대·교환·환불"
+      ],
+      "reason": "교환 신청 후 연락이 없음"
+    },
+    {
+      "review_id": "O26",
+      "categories": [
+        "포장"
+      ],
+      "reason": "포장 안에서 움직여 긁힘"
+    },
+    {
+      "review_id": "O27",
+      "categories": [
+        "사이즈·상품정보 불일치",
+        "상품 품질"
+      ],
+      "reason": "사이즈가 작고 바느질이 엉성함"
+    },
+    {
+      "review_id": "O28",
+      "categories": [
+        "배송"
+      ],
+      "reason": "출고가 늦어 오래 기다림"
+    },
+    {
+      "review_id": "O29",
+      "categories": [
+        "칭찬"
+      ],
+      "reason": "향이 좋아 선물함"
+    },
+    {
+      "review_id": "O30",
+      "categories": [
+        "사이즈·상품정보 불일치"
+      ],
+      "reason": "실측이 안내와 다름"
+    },
+    {
+      "review_id": "O31",
+      "categories": [
+        "상품 품질"
+      ],
+      "reason": "뚜껑이 잘 맞지 않음"
+    },
+    {
+      "review_id": "O32",
+      "categories": [
+        "판단불가"
+      ],
+      "reason": "'평범해요'만 있어 원인을 알 수 없음"
+    },
+    {
+      "review_id": "O33",
+      "categories": [
+        "배송",
+        "응대·교환·환불"
+      ],
+      "reason": "배송 지연 문의에 엉뚱한 답을 받음"
+    },
+    {
+      "review_id": "O34",
+      "categories": [
+        "칭찬"
+      ],
+      "reason": "튼튼해서 만족함"
+    },
+    {
+      "review_id": "O35",
+      "categories": [
+        "배송"
+      ],
+      "reason": "배송이 계속 미뤄짐"
+    },
+    {
+      "review_id": "O36",
+      "categories": [
+        "포장"
+      ],
+      "reason": "포장 비닐이 뜯어져 옴"
+    },
+    {
+      "review_id": "O37",
+      "categories": [
+        "상품 품질"
+      ],
+      "reason": "코팅이 금방 긁힘"
+    },
+    {
+      "review_id": "O38",
+      "categories": [
+        "안내 부족"
+      ],
+      "reason": "조립 방법 안내가 없음"
+    },
+    {
+      "review_id": "O39",
+      "categories": [
+        "칭찬"
+      ],
+      "reason": "핏이 좋아 자주 입음"
+    },
+    {
+      "review_id": "O40",
+      "categories": [
+        "응대·교환·환불"
+      ],
+      "reason": "반품 처리가 안 됨"
+    }
+  ],
+  "todos": [
+    {
+      "category": "배송",
+      "title": "출고가 늦어지는 주문부터 원인 확인하기",
+      "detail": "10월 불만 1위예요. 출고 단계에서 늦는지, 택배 구간에서 늦는지 나눠 보세요."
+    },
+    {
+      "category": "사이즈·상품정보 불일치",
+      "title": "의류 사이즈표를 실측 기준으로 다시 재기",
+      "detail": "사이즈표와 실제가 다르다는 리뷰가 많아요. 실측해서 사이즈표를 고쳐 보세요."
+    },
+    {
+      "category": "응대·교환·환불",
+      "title": "밀린 교환·환불 문의부터 답하기",
+      "detail": "교환·환불 연락이 없다는 리뷰가 있어요. 처리 상황을 먼저 알려 주세요."
+    }
+  ]
+}
