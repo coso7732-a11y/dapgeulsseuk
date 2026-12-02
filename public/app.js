@@ -437,6 +437,8 @@
       saveReportHistory();
       resetCompare();
       $("#report-result").hidden = false;
+      fitTableRows();
+      tableBox.scrollTop = 0;
       $("#report-result").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
       showErrors([err.message]);
@@ -492,19 +494,12 @@
         <button class="btn ghost todo-done">완료로 표시</button>
       </div>`).join("");
 
-    // 대표 리뷰: 상위 불만 원인 2개의 첫 리뷰
-    $("#r-quotes").innerHTML = complaints.slice(0, 2).map((x) => `
-      <div class="quote"><span class="tag">${esc(x.category)}</span><br>${esc(byId[x.ids[0]]?.리뷰내용)}</div>`).join("");
-
-    // 리뷰별 분류표 (복합·판단불가 강조)
-    $("#r-table").innerHTML = classifications.map((c) => {
-      const r = byId[c.review_id] || {};
-      const flag = L.isComplex(c) ? "복합" : c.categories.includes("판단불가") ? "판단불가" : "";
-      return `<tr class="${flag ? "need-check" : ""}">
-        <td><button class="link-btn id-link" data-goto-review="${esc(c.review_id)}" title="이 리뷰의 답글 쓰러 가기">${esc(c.review_id)}</button></td><td>${esc(r.상품군)}</td><td>${esc(r.별점)}</td>
-        <td>${c.categories.map(esc).join(", ")}</td><td>${esc(c.reason)}</td>
-        <td>${flag ? `<span class="check-flag">⚠ ${flag}</span>` : "-"}</td></tr>`;
-    }).join("");
+    // 리뷰별 분류표: 분류별 보기 선택칸 (전체 / 사람 확인 필요 / 불만 원인 많은 순 / 칭찬·판단불가)
+    $("#r-filter").innerHTML =
+      `<option value="">전체 (${classifications.length}건)</option>` +
+      (needCheck.length ? `<option value="__check">사람 확인 필요 (${needCheck.length}건)</option>` : "") +
+      complaints.concat(summary.filter((x) => L.NON_COMPLAINT.includes(x.category))).map((x) => `<option value="${esc(x.category)}">${esc(x.category)} (${x.count}건)</option>`).join("");
+    renderTable();
 
     // 검수용 한 줄
     $("#r-checkline").innerHTML =
@@ -521,6 +516,29 @@
         (report.missing.length ? ` AI가 빠뜨린 리뷰 ${report.missing.join(", ")}는 '판단불가'로 두었어요. 직접 확인해 주세요.` : "");
     updateBoostSource();
   }
+
+  function needCheck(c) {
+    return L.isComplex(c) ? "복합" : c.categories.includes("판단불가") ? "판단불가" : "";
+  }
+
+  // 리뷰별 분류표 (복합·판단불가 강조). 선택한 분류에 해당하는 리뷰만 보여 줌
+  function renderTable() {
+    const pick = $("#r-filter").value;
+    const byId = Object.fromEntries(report.rows.map((r) => [r.review_id, r]));
+    const list = report.classifications.filter((c) =>
+      !pick ? true : pick === "__check" ? L.needsCheck(c) : c.categories.includes(pick));
+    $("#r-table").innerHTML = list.map((c) => {
+      const r = byId[c.review_id] || {};
+      const flag = needCheck(c);
+      return `<tr class="${flag ? "need-check" : ""}">
+        <td><button class="link-btn id-link" data-goto-review="${esc(c.review_id)}" title="이 리뷰의 답글 쓰러 가기">${esc(c.review_id)}</button></td><td>${esc(r.상품군)}</td><td>${esc(r.별점)}</td>
+        <td>${c.categories.map(esc).join(", ")}</td><td>${esc(c.reason)}</td>
+        <td>${flag ? `<span class="check-flag">⚠ ${flag}</span>` : "-"}</td></tr>`;
+    }).join("") || '<tr><td colspan="6" class="empty">이 분류에 해당하는 리뷰가 없어요.</td></tr>';
+    tableBox.scrollTop = 0;
+    fitTableRows();
+  }
+  $("#r-filter").addEventListener("change", () => { if (report) renderTable(); });
 
   $("#r-todos").addEventListener("click", (e) => {
     const btn = e.target.closest(".todo-done"); if (!btn) return;
@@ -550,13 +568,26 @@
     lines.push("", "④ 검수",
       `리뷰 ${check.reviewCount}개, 분류 합계 ${check.total}개, 복합 ${check.complexIds.join(", ") || "없음"}, ` +
       `판단불가 ${check.unknownIds.join(", ") || "없음"}, ${check.pass ? "합계 통과" : "합계 불일치"}`);
+    if (lastCompare) {
+      lines.push("", `⑤ 지난번과 비교 (${lastCompare.from} → ${lastCompare.to})`, lastCompare.sentence, "원인 | 지난번 | 이번 | 변화");
+      lastCompare.rows.forEach((r) => lines.push(`${r.category} | ${r.prev} | ${r.cur} | ${r.diff > 0 ? "+" : ""}${r.diff}`));
+    }
     return lines.join("\n");
   }
 
-  $("#copy-report").addEventListener("click", async () => {
+  // 리포트를 글 파일(.txt)로 내려받기 (이 브라우저 안에서 만들어서 저장, 서버로 보내지 않음)
+  $("#download-report").addEventListener("click", () => {
     if (!report) return;
-    await copyText(reportText());
-    toast("리포트를 복사했어요");
+    const range = L.dateRange(report.rows);
+    const when = range ? `_${fmtDate(range.from)}-${fmtDate(range.to)}` : "";
+    const name = `답글쓱_${period}리포트${when}.txt`.replace(/\s+/g, "");
+    const blob = new Blob(["\ufeff" + reportText()], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast("리포트를 내려받았어요");
   });
 
   /* ---------------- 검증: 지난 기간과 비교 ---------------- */
@@ -581,21 +612,49 @@
     store.set(HISTORY_KEY, list.slice(0, 10));
   }
 
-  function resetCompare() {
+  // 리포트를 만들면 지난 리포트와 달라진 점을 바로 보여 줌
+  // - 월간 가상 데이터(11월 40행)면: 시연용 10월 가상 데이터와 비교
+  // - 그 밖에는: 이 브라우저에 저장된 같은 종류(주간↔주간, 월간↔월간)의 가장 최근 지난 리포트와 비교
+  let compareRun = 0;  // 비교를 여러 번 눌러도 마지막 결과만 보이게 하는 번호
+
+  function isMonthlySample() {
+    return period === "월간" && report.rows.length === 40 && report.rows.every((r) => /^M\d+$/.test(r.review_id));
+  }
+
+  async function resetCompare() {
+    const run = ++compareRun;
+    lastCompare = null;
     $("#compare-result").innerHTML = "";
     $("#compare-errors").innerHTML = "";
     const cur = currentReportInfo();
-    // 같은 종류(주간↔주간, 월간↔월간)이면서 이번 리포트가 아닌 것만
-    const others = store.get(HISTORY_KEY, [])
-      .filter((h) => h.period === cur.period && !(h.label === cur.label && h.total === cur.total));
-    const sel = $("#compare-select");
-    sel.innerHTML = others.length
-      ? others.map((h, i) => `<option value="${i}">${esc(h.period)} · ${esc(h.label)} · 리뷰 ${h.total}건</option>`).join("")
-      : '<option value="">아직 저장된 지난 리포트가 없어요</option>';
-    sel.disabled = !others.length;
-    $("#compare-history").disabled = !others.length;
-    sel.dataset.list = JSON.stringify(others);
-    $("#compare-sample").hidden = period !== "월간";  // 시연용 10월 데이터는 월간 비교용
+    $("#compare-title").textContent = period === "월간" ? "지난달보다 이렇게 변했어요" : "지난주보다 이렇게 변했어요";
+
+    if (isMonthlySample()) {
+      $("#compare-result").innerHTML = `<p class="muted small">${isMock ? "지난달 리포트를 불러오는 중…" : "지난달(10월) 리뷰를 분석하는 중… (1분 안팎)"}</p>`;
+      try {
+        const res = await fetch("/data/sample_reviews_prev_month.csv");
+        if (!res.ok) throw new Error("지난달(10월) 가상 데이터를 불러오지 못했어요.");
+        const { rows, errors } = L.validateCSV(await res.text());
+        if (errors.length) throw new Error(errors[0]);
+        const data = await postJSON("/api/report", { rows, period: "월간" });
+        if (run !== compareRun) return;
+        const range = L.dateRange(rows);
+        renderCompare({
+          label: `${fmtDate(range.from)} ~ ${fmtDate(range.to)}`, total: rows.length,
+          counts: L.countByCategory(data.classifications), sample: true,
+        });
+      } catch (err) {
+        if (run !== compareRun) return;
+        $("#compare-result").innerHTML = "";
+        $("#compare-errors").innerHTML = `<li>${esc(err.message)}</li>`;
+      }
+      return;
+    }
+
+    const prev = store.get(HISTORY_KEY, [])
+      .find((h) => h.period === cur.period && !(h.label === cur.label && h.total === cur.total));
+    if (prev) renderCompare(prev);
+    else $("#compare-result").innerHTML = `<p class="muted small">아직 비교할 지난 ${esc(period)} 리포트가 없어요. 다음에 리포트를 만들면 이번 리포트와 달라진 점이 여기 바로 보여요.</p>`;
   }
 
   function changeText(r) {
@@ -603,8 +662,10 @@
     // 불만은 줄면 좋고(▼ 초록), 칭찬은 늘면 좋음
     const good = L.NON_COMPLAINT.includes(r.category) ? r.diff > 0 : r.diff < 0;
     const cls = r.category === "판단불가" ? "same" : good ? "good" : "bad";
-    return `<span class="${cls}">${r.diff > 0 ? "▲" : "▼"} ${Math.abs(r.diff)}건 ${r.diff > 0 ? "늘었어요" : "줄었어요"}</span>`;
+    return `<span class="${cls}">${r.diff > 0 ? "▲" : "▼"} ${Math.abs(r.diff)}건</span>`;
   }
+
+  let lastCompare = null;  // 다운받기 파일에 넣을 비교 결과
 
   function renderCompare(prev) {
     const cur = currentReportInfo();
@@ -620,54 +681,32 @@
     if (up.length) sentence += `${up.slice(0, 2).map(name).join(", ")}은(는) 늘었어요.`;
     if (!down.length && !up.length) sentence = "불만 원인별 건수가 지난 리포트와 같아요.";
 
+    lastCompare = { from: prev.label, to: cur.label, sentence, rows };
     $("#compare-result").innerHTML = `
       <div class="summary-box compare-summary">
         <b>${esc(prev.label)} → ${esc(cur.label)}</b>
         <p>${esc(sentence)}</p>
       </div>
       <div class="table-wrap"><table class="compare-table">
-        <thead><tr><th>원인</th><th>지난 리포트</th><th>이번 리포트</th><th>변화</th></tr></thead>
+        <thead><tr><th>원인</th><th>지난번</th><th>이번</th><th>변화</th></tr></thead>
         <tbody>${rows.map((r) => `<tr><td>${esc(r.category)}</td><td>${r.prev}건</td><td>${r.cur}건</td><td>${changeText(r)}</td></tr>`).join("")}</tbody>
       </table></div>
-      ${up.length ? `<div class="goto-boost compare-next"><span>늘어난 <b>‘${esc(up[0].category)}’</b> 불만은 상세페이지 문구로 줄여 볼 수 있어요.</span>
-        <button class="btn primary small-btn" data-compare-boost>개선·홍보에서 문구 만들기 →</button></div>` : ""}
       <p class="muted small">리뷰 수: 지난 ${prev.total}건 · 이번 ${cur.total}건${prev.total !== cur.total ? " (리뷰 수가 달라서 건수만으로 비교하면 정확하지 않을 수 있어요)" : ""}. 줄어든 이유가 개선 때문인지는 직접 확인이 필요해요.${prev.sample ? " 지난 리포트는 시연용 가상 데이터예요." : ""}</p>`;
   }
 
-  $("#compare-history").addEventListener("click", () => {
-    if (!report) return;
-    const list = JSON.parse($("#compare-select").dataset.list || "[]");
-    const prev = list[Number($("#compare-select").value)];
-    if (prev) renderCompare(prev);
-  });
-
-  $("#compare-sample").addEventListener("click", async () => {
-    if (!report) return;
-    const btn = $("#compare-sample");
-    const label = btn.textContent;
-    btn.disabled = true; btn.textContent = isMock ? "불러오는 중…" : "10월 리뷰를 분석하는 중… (1분 안팎)";
-    $("#compare-errors").innerHTML = "";
-    try {
-      const res = await fetch("/data/sample_reviews_prev_month.csv");
-      if (!res.ok) throw new Error("10월 가상 데이터를 불러오지 못했어요.");
-      const { rows, errors } = L.validateCSV(await res.text());
-      if (errors.length) throw new Error(errors[0]);
-      const data = await postJSON("/api/report", { rows, period: "월간" });
-      const range = L.dateRange(rows);
-      renderCompare({
-        label: `${fmtDate(range.from)} ~ ${fmtDate(range.to)}`, total: rows.length,
-        counts: L.countByCategory(data.classifications), sample: true,
-      });
-    } catch (err) {
-      $("#compare-errors").innerHTML = `<li>${esc(err.message)}</li>`;
-    } finally {
-      btn.disabled = false; btn.textContent = label;
-    }
-  });
-
-  $("#compare-result").addEventListener("click", (e) => {
-    if (e.target.closest("[data-compare-boost]")) showView("boost");
-  });
+  // 리뷰별 분류표: 제목 줄 + 5줄 높이만큼만 보이고 나머지는 세로 스크롤 (화면 폭이 바뀌어도 다시 맞춤)
+  const SHOW_ROWS = 5;
+  const tableBox = $(".table-wrap.scroll-rows");
+  function fitTableRows() {
+    const all = [...tableBox.querySelectorAll("tbody tr")];
+    if (all.length <= SHOW_ROWS) { tableBox.style.maxHeight = "none"; return; }  // 5줄 이하면 스크롤 없이 다 보여 줌
+    const rows = all.slice(0, SHOW_ROWS);
+    if (!rows[0].offsetHeight) return;
+    const bar = tableBox.offsetHeight - tableBox.clientHeight;  // 가로 스크롤바·테두리 높이
+    const h = tableBox.querySelector("thead").offsetHeight + rows.reduce((s, r) => s + r.offsetHeight, 0);
+    tableBox.style.maxHeight = `${h + bar}px`;
+  }
+  new ResizeObserver(fitTableRows).observe(tableBox.querySelector("table"));
 
   // ④ 리포트 분류표의 리뷰 번호 → 리뷰 답글 화면
   $("#r-table").addEventListener("click", (e) => {

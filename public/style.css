@@ -138,7 +138,6 @@ textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 
 .chip:hover { border-color: var(--subtle); }
 .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
 .make-btn { width: 100%; min-height: 56px; margin-top: 24px; font-size: 17px; }
-#copy-report { margin-top: 16px; min-height: 56px; padding: 0 32px; border-radius: var(--pill); font-size: 17px; }
 
 /* 안내·오류 */
 .privacy { font-size: 14px; color: var(--warn-text); background: var(--warn-bg); padding: 8px 12px; border-radius: 8px; margin: 0 0 12px; }
@@ -269,12 +268,23 @@ tr.need-check td { background: var(--alert-bg); }
 .id-link { font-weight: 700; color: var(--primary); text-decoration: underline; padding: 0; }
 
 /* 검증: 지난 기간과 비교 */
-.step-tag.verify { background: #eaf7ef; color: #1a7f43; }
-.compare-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-.compare-controls select { flex: 1 1 260px; width: auto; }
 .compare-summary { margin: 16px 0 12px; }
 .compare-table td:nth-child(2), .compare-table td:nth-child(3) { white-space: nowrap; }
 .compare-table .good { color: #1a7f43; font-weight: 700; }
 .compare-table .bad { color: var(--alert); font-weight: 700; }
 .compare-table .same { color: var(--muted); }
 .compare-next { margin-top: 14px; padding: 12px 14px; border-radius: 10px; }
+
+/* 리뷰별 분류표: 5줄 정도만 보이고 나머지는 세로로 스크롤 (제목 줄은 고정) */
+.table-wrap.scroll-rows { max-height: 300px; overflow-y: auto; border: 1px solid var(--line-soft); border-radius: 10px; }
+.table-wrap.scroll-rows thead th { position: sticky; top: 0; z-index: 1; background: var(--card, #fff); }
+.compare-table td:nth-child(4) { white-space: nowrap; }
+.compare-table { min-width: 0; }
+
+/* 리뷰별 분류표 제목 + 분류별 보기 선택칸 */
+.table-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.table-head h2 { margin: 0; }
+.table-head select { width: auto; min-width: 200px; }
+
+/* 리포트 맨 아래 작은 다운받기 버튼 */
+.download-line { display: flex; justify-content: flex-end; margin-top: 12px; }
