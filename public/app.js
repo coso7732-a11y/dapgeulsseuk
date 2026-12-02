@@ -740,11 +740,6 @@
     return q ? `${id} · 문의 · ${q.text}` : id;
   }
 
-  function evidenceChips(ids) {
-    return `<div class="evidence">근거 ${ids.length}건: ${ids.map((id) =>
-      `<span class="ev" title="${esc(evidenceText(id))}">${esc(id)}</span>`).join("")}</div>`;
-  }
-
   function copyBtn(kind, text, label = "복사") {
     copyBank[kind].push(text);
     return `<button class="btn ghost small-btn" data-copy="${kind}:${copyBank[kind].length - 1}">${label}</button>`;
@@ -807,22 +802,28 @@
       "AI가 장점을 찾는 중… (20초 안팎)", renderPromo);
   });
 
+  // 근거 리뷰 번호는 접어 두고 "근거 N건 보기"를 누르면 펼침 (번호에 마우스를 올리면 원문)
+  function evidenceFold(ids) {
+    return `<details class="ev-fold"><summary>근거 ${ids.length}건 보기</summary>${ids.map((id) =>
+      `<span class="ev" title="${esc(evidenceText(id))}">${esc(id)}</span>`).join("")}</details>`;
+  }
+
   function renderImprove(data) {
     const list = data.suggestions || [];
     if (!list.length) return '<p class="empty">근거가 충분한 개선점을 찾지 못했어요.</p>';
     const all = list.map((s, i) => `${i + 1}. [${s.place}] ${s.problem}\n${s.copy}\n(근거: ${s.evidence_ids.join(", ")})`).join("\n\n");
     return list.map((s, i) => `
       <div class="suggest">
-        <div class="suggest-head"><span class="tag">${esc(s.place)}</span><b>${i + 1}. ${esc(s.problem)}</b></div>
-        ${evidenceChips(s.evidence_ids)}
+        <div class="suggest-head"><span class="tag">${esc(s.place)}</span><b>${i + 1}. ${esc(s.problem)}</b>${copyBtn("improve", s.copy)}</div>
         <div class="quote">${esc(s.copy)}</div>
-        ${s.tip ? `<p class="muted small">함께 하면 좋아요: ${esc(s.tip)}</p>` : ""}
-        ${L.hasBlank(s.copy) ? '<p class="msg warn">[대괄호] 자리는 실제 정보로 채워 주세요.</p>' : ""}
-        ${copyBtn("improve", s.copy, "문구 복사")}
+        <div class="suggest-foot">${evidenceFold(s.evidence_ids)}
+          ${s.tip ? `<span class="tip" title="${esc(s.tip)}">💡 ${esc(s.tip)}</span>` : ""}
+          ${L.hasBlank(s.copy) ? '<span class="blank-warn">[대괄호]는 실제 정보로 채워 주세요</span>' : ""}</div>
       </div>`).join("") + `
-      <div class="notice">AI가 리뷰를 보고 만든 제안이에요. 실제 상품 정보와 맞는지 확인하고 고쳐서 올려 주세요.</div>
-      <p class="muted small">${data.fallback ? data.note + " " : data.mock ? "모의 모드: 미리 만든 샘플 제안이에요. " : ""}근거 번호에 마우스를 올리면 원문이 보여요.</p>
-      ${copyBtn("improve", all, "개선 문구 전체 복사")}`;
+      <div class="boost-foot">
+        <p class="muted small">⚠ AI 제안이에요. 실제 상품 정보와 맞는지 확인하고 올려 주세요.${data.fallback ? " " + esc(data.note) : data.mock ? " (모의 모드 샘플)" : ""}</p>
+        ${copyBtn("improve", all, "전체 복사")}
+      </div>`;
   }
 
   function renderPromo(data) {
@@ -834,15 +835,16 @@
     const all = [`[상단 문구] ${data.headline}`, `[고객이 꼽은 장점] ${data.detail_copy}`, `[SNS] ${data.sns}`,
       "장점: " + strengths.map((s) => `${s.keyword}(${s.evidence_ids.join(", ")})`).join(", ")].join("\n");
     return `
-      <div class="strengths">${strengths.map((s) => `
-        <div class="strength"><span class="kw">${esc(s.keyword)}</span>
-          <span>${esc(s.summary)}</span>${evidenceChips(s.evidence_ids)}</div>`).join("")}</div>
+      <ul class="strengths">${strengths.map((s) => `
+        <li><span class="kw">${esc(s.keyword)}</span><span class="sum">${esc(s.summary)}</span>
+          <span class="ev-count" title="근거: ${esc(s.evidence_ids.map((id) => `${id} ${evidenceText(id)}`).join(" / "))}">${s.evidence_ids.length}건</span></li>`).join("")}</ul>
       ${block("상세페이지 상단 문구", data.headline)}
-      ${block("고객이 꼽은 장점 (상세페이지)", data.detail_copy)}
+      ${block("고객이 꼽은 장점", data.detail_copy)}
       ${block("SNS 문구", data.sns)}
-      <div class="notice">홍보에 쓰기 전에 사실과 맞는지 확인해 주세요. 리뷰 문장을 그대로 옮기지 않았지만, 고객 리뷰를 광고에 활용할 때의 규정은 확인이 필요해요.</div>
-      <p class="muted small">${data.fallback ? data.note + " " : data.mock ? "모의 모드: 미리 만든 샘플 문구예요. " : ""}'칭찬'으로 분류된 리뷰만 썼어요.</p>
-      ${copyBtn("promo", all, "홍보 문구 전체 복사")}`;
+      <div class="boost-foot">
+        <p class="muted small">⚠ 사실과 맞는지 확인하고, 리뷰를 광고에 쓸 때의 규정도 확인해 주세요.${data.fallback ? " " + esc(data.note) : data.mock ? " (모의 모드 샘플)" : ""}</p>
+        ${copyBtn("promo", all, "전체 복사")}
+      </div>`;
   }
 
   // 복사 버튼 (두 카드 공용)
