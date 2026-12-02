@@ -1,9 +1,13 @@
-"""답글쓱 2단계: AI(ChatGPT · OpenAI) 연결
+"""답글쓱 2단계: AI 연결 (업스테이지 Solar · OpenAI)
 
-server.py 가 모의 모드가 아닐 때 이 파일의 ai_reply, ai_report 를 부릅니다.
+server.py 가 모의 모드가 아닐 때 이 파일의 ai_reply, ai_report 등을 부릅니다.
 
 - AI 키는 Vercel 의 Settings › Environment Variables 에 넣은 값만 씁니다. (.env 파일은 읽지 않음)
-  이름은 OPENAI_API_KEY 를 권장하고, 지금 넣어 둔 ANTHROPIC_API_KEY 이름도 그대로 읽습니다.
+- 어느 회사 AI를 쓸지는 키로 정해요.
+  · UPSTAGE_API_KEY 가 있으면 → 업스테이지 Solar (기본 모델 solar-pro-4, 바꾸려면 UPSTAGE_MODEL)
+  · 없으면 → OpenAI (OPENAI_API_KEY, 예전 이름 ANTHROPIC_API_KEY 도 읽음. 모델은 MODEL)
+  업스테이지는 OpenAI 와 같은 방식으로 부를 수 있어서 같은 openai 프로그램을 씁니다.
+  (출처: https://console.upstage.ai/docs/capabilities/generate/structured-outputs)
 - AI 결과는 정해 둔 JSON 모양(구조화 출력)으로만 받습니다.
 - 리뷰·문의 글은 고객이 쓴 '자료'로만 다루고, 그 안의 지시는 따르지 않게 합니다.
 """
@@ -19,7 +23,9 @@ CATEGORIES = [
 TONES = ("친근한", "정중한", "간결한")
 MAX_ROWS = 300  # 리포트 한 번에 보낼 수 있는 리뷰 수 (AI 사용료와 시간 때문)
 
-DEFAULT_MODEL = "gpt-6-luna"  # 대량 작업에 효율적인 ChatGPT 모델. 바꾸려면 Vercel 환경변수 MODEL 에 모델 이름을 넣으세요.
+DEFAULT_MODEL = "gpt-6-luna"  # OpenAI 를 쓸 때 기본 모델. 바꾸려면 Vercel 환경변수 MODEL 에 모델 이름을 넣으세요.
+UPSTAGE_DEFAULT_MODEL = "solar-pro-4"  # 업스테이지를 쓸 때 기본 모델. 바꾸려면 UPSTAGE_MODEL 에 넣으세요.
+UPSTAGE_BASE_URL = "https://api.upstage.ai/v1"
 KEY_PLACE = "Vercel 의 Settings › Environment Variables"
 
 
@@ -38,11 +44,25 @@ def env(name):
     return (os.environ.get(name) or "").strip().strip('"').strip("'").strip()
 
 
+def provider():
+    """업스테이지 키가 있으면 업스테이지, 없으면 OpenAI."""
+    return "upstage" if env("UPSTAGE_API_KEY") else "openai"
+
+
+PROVIDER = provider()
+PROVIDER_NAME = {"upstage": "업스테이지", "openai": "OpenAI"}[PROVIDER]
+KEY_NAME = {"upstage": "UPSTAGE_API_KEY", "openai": "OPENAI_API_KEY"}[PROVIDER]
+
+
 def api_key():
+    if PROVIDER == "upstage":
+        return env("UPSTAGE_API_KEY")
     return env("OPENAI_API_KEY") or env("ANTHROPIC_API_KEY")
 
 
 def model_name():
+    if PROVIDER == "upstage":
+        return env("UPSTAGE_MODEL") or UPSTAGE_DEFAULT_MODEL
     m = env("MODEL")
     # 예전에 넣어 둔 Claude 모델 이름(claude-…)은 OpenAI 에서 못 쓰므로 기본 모델을 씁니다.
     return m if m and not m.startswith("claude") else DEFAULT_MODEL
@@ -58,12 +78,13 @@ def get_client():
     if _client is not None:
         return _client
     if not api_key():
-        raise AIError(f"AI 키가 없어요. {KEY_PLACE}에 OPENAI_API_KEY 를 넣고 Redeploy 해 주세요.", 503)
+        raise AIError(f"AI 키가 없어요. {KEY_PLACE}에 {KEY_NAME} 를 넣고 Redeploy 해 주세요.", 503)
     try:
         import openai
     except ImportError:
         raise AIError("AI 연결 프로그램(openai)이 설치되지 않았어요. requirements.txt 를 확인해 주세요.", 503)
-    _client = openai.OpenAI(api_key=api_key(), timeout=120.0, max_retries=2)
+    base_url = UPSTAGE_BASE_URL if PROVIDER == "upstage" else None  # None 이면 OpenAI 기본 주소
+    _client = openai.OpenAI(api_key=api_key(), base_url=base_url, timeout=120.0, max_retries=2)
     return _client
 
 
@@ -72,9 +93,10 @@ def status():
     return {
         "model": MODEL,
         "hasKey": bool(key),
-        # 키 값은 절대 보내지 않고, OpenAI 키 모양(sk-…)인지만 알려 줍니다.
-        "keyFormatOk": key.startswith("sk-") and not key.startswith("sk-ant-"),
-        "provider": "openai",
+        # 키 값은 절대 보내지 않습니다. OpenAI 는 키 모양(sk-…)만 확인하고,
+        # 업스테이지 키 모양은 문서에서 확인하지 못해 따로 검사하지 않습니다.
+        "keyFormatOk": (key.startswith("sk-") and not key.startswith("sk-ant-")) if PROVIDER == "openai" else bool(key),
+        "provider": PROVIDER,
     }
 
 
@@ -86,9 +108,11 @@ def call_json(system, user, schema, effort, max_tokens):
     import openai
 
     try:
+        # 업스테이지 문서는 max_tokens 만 안내하고, OpenAI 는 max_completion_tokens 를 씀
+        limit = {"max_tokens": max_tokens} if PROVIDER == "upstage" else {"max_completion_tokens": max_tokens}
         response = client.chat.completions.create(
             model=MODEL,
-            max_completion_tokens=max_tokens,
+            **limit,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             response_format={"type": "json_schema",
                              "json_schema": {"name": "result", "strict": True, "schema": schema}},
@@ -96,11 +120,12 @@ def call_json(system, user, schema, effort, max_tokens):
     except openai.AuthenticationError:
         raise AIError(f"AI 키가 맞지 않아요. {KEY_PLACE}의 키 값을 다시 확인하고 Redeploy 해 주세요.", 401)
     except openai.PermissionDeniedError:
-        raise AIError("이 키로는 AI를 쓸 권한이 없어요. OpenAI 키 설정을 확인해 주세요.", 403)
+        raise AIError(f"이 키로는 AI를 쓸 권한이 없어요. {PROVIDER_NAME} 키 설정을 확인해 주세요.", 403)
     except openai.NotFoundError:
-        raise AIError(f"모델 이름({MODEL})을 찾지 못했어요. {KEY_PLACE}의 MODEL 에 쓸 수 있는 모델 이름을 넣어 주세요.", 400)
+        model_key = "UPSTAGE_MODEL" if PROVIDER == "upstage" else "MODEL"
+        raise AIError(f"모델 이름({MODEL})을 찾지 못했어요. {KEY_PLACE}의 {model_key} 에 쓸 수 있는 모델 이름을 넣어 주세요.", 400)
     except openai.RateLimitError:
-        raise AIError("AI 사용량 한도에 걸렸거나 OpenAI 크레딧이 부족해요. 잠시 뒤 다시 시도하거나 결제 상태를 확인해 주세요.", 429)
+        raise AIError(f"AI 사용량 한도에 걸렸거나 {PROVIDER_NAME} 크레딧이 부족해요. 잠시 뒤 다시 시도하거나 결제 상태를 확인해 주세요.", 429)
     except openai.BadRequestError as e:
         raise AIError(f"AI에 보낸 요청이 거절됐어요. ({getattr(e, 'message', e)})", 400)
     except openai.APIStatusError:
