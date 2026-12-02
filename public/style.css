@@ -402,3 +402,54 @@ tr.need-check td { background: var(--alert-bg); }
   .report-top { grid-template-columns: 1fr; }
 }
 .report-foot .btn { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+
+/* ⓪ 홈: 오늘 할 일 한눈에 */
+#view-home .title-row { align-items: flex-start; }
+#home-fill { flex: none; min-height: 36px; padding: 6px 14px; font-size: 13px; }
+.home-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.home-stat { border: 0; text-align: left; cursor: pointer; font: inherit; padding: 14px 18px; transition: background .2s; }
+.home-stat:hover { background: var(--primary-soft); }
+.home-stat span { font-size: 13px; }
+.home-stat b { font-size: 26px; }
+.home-stat small { font-size: 12px; color: var(--muted); }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.home-grid .card { margin: 0; padding: 18px 20px; }
+.home-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.home-card-head h2 { font-size: 17px; margin: 0; }
+.home-card-head .link-btn { padding: 0; font-size: 13px; }
+
+.urgent-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "pill text go" "pill why go";
+  gap: 2px 10px; align-items: center; width: 100%; text-align: left; font: inherit; cursor: pointer;
+  background: var(--fill); border: 1px solid transparent; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.urgent-item:hover { border-color: var(--primary); background: #fff; }
+.urgent-item .pill { grid-area: pill; align-self: start; margin-top: 2px; }
+.urgent-item .pill.inquiry { background: var(--warn-bg); color: var(--warn-text); }
+.u-text { grid-area: text; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--subtle); }
+.u-text b { color: var(--text-strong); }
+.u-why { grid-area: why; display: flex; gap: 4px; flex-wrap: wrap; }
+.u-why i { font-style: normal; font-size: 11px; color: var(--alert); background: #fdeeee; border-radius: 6px; padding: 1px 6px; }
+.u-go { grid-area: go; font-size: 12px; font-weight: 700; color: var(--primary); white-space: nowrap; }
+
+.h-block { padding: 10px 0; border-top: 1px solid var(--line-soft); }
+.h-block:first-child { border-top: 0; padding-top: 0; }
+.h-label { display: block; font-size: 13px; color: var(--subtle); margin-bottom: 6px; }
+.h-bar { display: grid; grid-template-columns: 150px minmax(0, 1fr) 40px; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 4px; }
+.h-bar span:last-child { text-align: right; color: var(--muted); }
+.h-bar i, .h-progress { display: block; height: 7px; background: var(--line-soft); border-radius: 99px; overflow: hidden; }
+.h-bar em, .h-progress em { display: block; height: 100%; background: var(--primary); border-radius: 99px; }
+.h-progress { margin-bottom: 6px; }
+.h-todos { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+.h-todos li { padding: 2px 0; }
+.h-todos li.done { color: var(--muted); text-decoration: line-through; }
+.h-compare { margin: 0; font-size: 14px; font-weight: 600; color: var(--text-strong); line-height: 1.5; }
+#h-report .btn { margin-top: 8px; }
+
+@media (max-width: 900px) {
+  .home-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .h-bar { grid-template-columns: 110px minmax(0, 1fr) 36px; }
+  .u-go { display: none; }
+  .urgent-item { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "pill text" "pill why"; }
+}

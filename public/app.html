@@ -10,7 +10,8 @@
   <header class="topbar">
     <a class="brand" href="/" title="답글쓱 소개로 가기"><span class="logo">쓱</span><strong>답글쓱</strong></a>
     <nav class="tabs" role="tablist">
-      <button class="tab active" data-view="review" role="tab">리뷰 답글</button>
+      <button class="tab active" data-view="home" role="tab">홈</button>
+      <button class="tab" data-view="review" role="tab">리뷰 답글</button>
       <button class="tab" data-view="inquiry" role="tab">문의 답글</button>
       <button class="tab" data-view="report" role="tab">리포트</button>
       <button class="tab" data-view="boost" role="tab">개선·홍보</button>
@@ -21,7 +22,43 @@
 
   <main>
     <!-- ① 리뷰 답글 / 문의 답글: 같은 모양이라 app.js 가 아래 틀(template)로 채웁니다 -->
-    <section id="view-review" class="view active reply-view" data-kind="review"></section>
+    <!-- ⓪ 홈: 오늘 할 일을 한 화면에 -->
+    <section id="view-home" class="view active">
+      <div class="title-row">
+        <div>
+          <h1 id="home-title">오늘 할 일, 쓱 한눈에</h1>
+          <p class="sub">답글 기다리는 리뷰·문의와 이번 리포트에서 할 일을 한 화면에 모았어요.</p>
+        </div>
+        <button class="btn ghost small-btn" id="home-fill">가상 데이터로 한 번에 채우기</button>
+      </div>
+
+      <div class="home-stats">
+        <button class="stat home-stat" data-goto-view="review"><span>답글 기다리는 리뷰</span><b id="h-review">0개</b><small id="h-review-sub"></small></button>
+        <button class="stat home-stat" data-goto-view="inquiry"><span>답글 기다리는 문의</span><b id="h-inquiry">0개</b><small id="h-inquiry-sub"></small></button>
+        <button class="stat home-stat" data-goto-view="review"><span>직접 채워야 할 곳</span><b id="h-fill">0개</b><small>[대괄호]가 남은 초안</small></button>
+        <button class="stat home-stat" data-goto-view="report"><span>이번 불만 1위</span><b id="h-top">-</b><small id="h-top-sub">리포트를 만들면 보여요</small></button>
+      </div>
+
+      <div class="home-grid">
+        <div class="card">
+          <div class="home-card-head">
+            <h2>먼저 답하면 좋은 리뷰·문의</h2>
+            <span class="muted small">별점 1~2점 · 환불·불량·파손·답변 지연</span>
+          </div>
+          <div id="h-urgent"></div>
+        </div>
+
+        <div class="card">
+          <div class="home-card-head">
+            <h2 id="h-report-title">이번 리포트</h2>
+            <button class="link-btn" data-goto-view="report">리포트 보기</button>
+          </div>
+          <div id="h-report"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-review" class="view reply-view" data-kind="review"></section>
     <section id="view-inquiry" class="view reply-view" data-kind="inquiry"></section>
 
     <template id="reply-template">

@@ -203,10 +203,44 @@
   /** [대괄호] 빈자리가 있는지 */
   function hasBlank(text) { return /\[[^\]]+\]/.test(text || ""); }
 
+  /* ---------- 홈: 먼저 답할 급한 리뷰·문의 ---------- */
+  // 돈·불량·파손·답변 지연처럼 늦게 답하면 더 화나는 말들
+  // 찾을 낱말 → 화면에 보일 이름
+  const URGENT_WORDS = {
+    "환불": "환불", "불량": "불량",
+    "파손": "파손", "깨져": "파손", "깨짐": "파손", "금이": "파손", "찢어": "파손",
+    "누락": "누락", "잘못 배송": "오배송", "다른 주소": "오배송",
+    "답변이 없": "답변 지연", "답변 없": "답변 지연", "연락이 없": "답변 지연",
+    "미뤄": "처리 지연", "안 와": "미도착", "안 왔": "미도착", "오지 않": "미도착",
+  };
+
+  /**
+   * 급한 이유 목록. 별점 1~2점이거나 위 낱말이 있으면 급함. 없으면 빈 목록
+   * 예: { rating: 1, text: "환불 처리가 미뤄져요" } → ["별점 1점", "환불", "처리 지연"]
+   */
+  function urgentReasons(item) {
+    const out = [];
+    if (item.rating && item.rating <= 2) out.push(`별점 ${item.rating}점`);
+    Object.entries(URGENT_WORDS).forEach(([w, label]) => {
+      if ((item.text || "").includes(w) && !out.includes(label)) out.push(label);
+    });
+    return out;
+  }
+
+  /** 답글 대기 중인 건을 급한 순서로: 급한 이유가 많은 것 → 별점 낮은 것 → 오래된 것 */
+  function sortByUrgency(items) {
+    return items
+      .map((x) => ({ ...x, reasons: urgentReasons(x) }))
+      .sort((a, b) => b.reasons.length - a.reasons.length
+        || (a.rating || 6) - (b.rating || 6)
+        || String(a.date).localeCompare(String(b.date)));
+  }
+
   const api = {
     REQUIRED_COLUMNS, INQUIRY_COLUMNS, CATEGORIES, NON_COMPLAINT,
     parseCSV, validateCSV, aggregate, complaintsOnly, isComplex, needsCheck,
     checkTotals, averageRating, dateRange, findBanned, hasBlank, findRiskyPromises, countByCategory, comparePeriods,
+    URGENT_WORDS, urgentReasons, sortByUrgency,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Logic = api;

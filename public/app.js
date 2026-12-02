@@ -49,6 +49,7 @@
     $$(".tab").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
     $$(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
     window.scrollTo(0, 0);
+    if (name === "home") renderHome();
   }
   $$(".tab").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
   $$("[data-goto]").forEach((b) => b.addEventListener("click", () => showView(b.dataset.goto)));
@@ -199,7 +200,7 @@
       e.target.value = "";
     });
 
-    el("load-sample").addEventListener("click", async () => {
+    async function loadSample() {
       try {
         const res = await fetch(cfg.sampleUrl);
         if (!res.ok) throw new Error();
@@ -207,7 +208,8 @@
       } catch {
         showErrors(["가상 데이터를 불러오지 못했어요. 서버가 켜져 있는지 확인해 주세요."]);
       }
-    });
+    }
+    el("load-sample").addEventListener("click", loadSample);
 
     el("clear").addEventListener("click", () => {
       if (!confirm(`받은 ${cfg.unit} 목록과 만들어 둔 초안을 모두 지울까요?`)) return;
@@ -366,7 +368,14 @@
       render();
     }
 
-    return { render, focus };
+    // 홈 화면에서 고른 리뷰·문의를 바로 열기
+    function open(id) {
+      if (!items.some((x) => x.id === id)) return;
+      selectedId = id;
+      render();
+    }
+
+    return { render, focus, loadSample, open };
   }
 
   const replyViews = [setupReplyView("review"), setupReplyView("inquiry")];
@@ -408,7 +417,8 @@
     $("#csv-errors").innerHTML = list.map((e) => `<li>${esc(e)}</li>`).join("");
   }
 
-  $("#load-sample").addEventListener("click", async () => {
+  // 지금 고른 기간(주간·월간)의 가상 리뷰를 CSV 칸에 채움 (홈 화면의 '한 번에 채우기'도 씀)
+  async function loadReportSample() {
     try {
       const sample = SAMPLE_BY_PERIOD[period];
       const res = await fetch(sample.url);
@@ -416,10 +426,13 @@
       $("#csv-input").value = (await res.text()).trim();
       showErrors([]);
       toast(`${period} 가상 리뷰 ${sample.count}행을 불러왔어요`);
+      return true;
     } catch {
       showErrors(["가상 데이터를 불러오지 못했어요. 서버가 켜져 있는지 확인해 주세요."]);
+      return false;
     }
-  });
+  }
+  $("#load-sample").addEventListener("click", loadReportSample);
 
   $("#csv-file").addEventListener("change", (e) => {
     const file = e.target.files[0]; if (!file) return;
@@ -430,12 +443,13 @@
     e.target.value = "";
   });
 
-  $("#make-report").addEventListener("click", async () => {
+  // 리포트 만들기 (홈 화면의 '한 번에 채우기'도 씀). 성공하면 true
+  async function makeReport({ scroll = true } = {}) {
     const { rows, errors } = L.validateCSV($("#csv-input").value);
     if (errors.length) {
       showErrors(errors.slice(0, 10).concat(errors.length > 10 ? [`그 밖에 ${errors.length - 10}개 문제가 더 있어요.`] : []));
       $("#report-result").hidden = true;
-      return;
+      return false;
     }
     showErrors([]);
     const btn = $("#make-report");
@@ -443,7 +457,7 @@
     btn.textContent = isMock ? "만드는 중…" : `AI가 분석하는 중… (리뷰 ${rows.length}개, 1분 안팎)`;
     try {
       const data = await postJSON("/api/report", { rows, period });
-      report = { rows, classifications: data.classifications, todos: data.todos || [], mock: data.mock, fallback: data.fallback, missing: data.missing || [] };
+      report = { rows, classifications: data.classifications, todos: data.todos || [], mock: data.mock, fallback: data.fallback, missing: data.missing || [], done: [] };
       renderReport();
       resetNextSteps();
       saveReportHistory();
@@ -452,14 +466,17 @@
       fitTableRows();
       tableBox.scrollTop = 0;
       collapseInput(true);
-      $("#report-result").scrollIntoView({ behavior: "smooth", block: "start" });
+      if (scroll) $("#report-result").scrollIntoView({ behavior: "smooth", block: "start" });
+      return true;
     } catch (err) {
       showErrors([err.message]);
       $("#report-result").hidden = true;
+      return false;
     } finally {
       btn.disabled = false; btn.textContent = "리포트 만들기";
     }
-  });
+  }
+  $("#make-report").addEventListener("click", () => makeReport());
 
   function fmtDate(d) { const [, m, day] = d.split("-"); return `${Number(m)}월 ${Number(day)}일`; }
 
@@ -500,10 +517,10 @@
     // 해 볼 일 3가지 — 근거 개수는 위 집계에서 가져옴
     const countOf = (cat) => (summary.find((x) => x.category === cat) || { count: 0 }).count;
     $("#r-todos").innerHTML = todos.slice(0, 3).map((t, i) => `
-      <div class="todo" data-i="${i}">
+      <div class="todo ${report.done.includes(i) ? "done" : ""}" data-i="${i}">
         <b>${esc(t.title)} <span class="muted small">(근거 ${countOf(t.category)}건 · ${esc(t.category)})</span></b>
         <p>${esc(t.detail)}</p>
-        <button class="btn ghost todo-done">완료로 표시</button>
+        <button class="btn ghost todo-done">${report.done.includes(i) ? "완료 취소" : "완료로 표시"}</button>
       </div>`).join("");
 
     // 리뷰별 분류표: 분류별 보기 선택칸 (전체 / 사람 확인 필요 / 불만 원인 많은 순 / 칭찬·판단불가)
@@ -557,6 +574,9 @@
     const box = btn.closest(".todo");
     box.classList.toggle("done");
     btn.textContent = box.classList.contains("done") ? "완료 취소" : "완료로 표시";
+    // 완료 상태를 기억 (홈 화면의 '해 볼 일 진행률'에 씀)
+    const i = Number(box.dataset.i);
+    report.done = box.classList.contains("done") ? [...new Set([...report.done, i])] : report.done.filter((x) => x !== i);
   });
 
   function reportText() {
@@ -701,6 +721,7 @@
     if (!down.length && !up.length) sentence = "불만 원인별 건수가 지난 리포트와 같아요.";
 
     lastCompare = { from: prev.label, to: cur.label, sentence, rows };
+    if ($("#view-home").classList.contains("active")) setTimeout(renderHome);  // 홈을 보고 있으면 비교 결과 반영
     $("#compare-result").innerHTML = `
       <div class="summary-box compare-summary">
         <b>${esc(prev.label)} → ${esc(cur.label)}</b>
@@ -867,6 +888,108 @@
     toast("복사했어요");
   });
 
+  /* ---------------- ⓪ 홈: 오늘 할 일 한눈에 ---------------- */
+  const HOME_URGENT_MAX = 5;  // '먼저 답하면 좋은 리뷰·문의'에 보여 줄 개수
+  const KIND_NAME = { review: "리뷰", inquiry: "문의" };
+
+  function renderHome() {
+    // 답글 목록은 각 화면이 이 브라우저에 저장해 둔 것을 읽음
+    const lists = { review: store.get("dapgeul.list.review", []), inquiry: store.get("dapgeul.list.inquiry", []) };
+    const waiting = (k) => lists[k].filter((x) => x.status !== "done").map((x) => ({ ...x, kind: k }));
+
+    ["review", "inquiry"].forEach((k) => {
+      const w = waiting(k);
+      $(`#h-${k}`).textContent = w.length + "개";
+      $(`#h-${k}-sub`).textContent = lists[k].length
+        ? `그중 급한 ${w.filter((x) => L.urgentReasons(x).length).length}개`
+        : `아직 불러온 ${KIND_NAME[k]}가 없어요`;
+    });
+    $("#h-fill").textContent = [...waiting("review"), ...waiting("inquiry")].filter((x) => L.hasBlank(x.draft)).length + "개";
+
+    // 먼저 답하면 좋은 리뷰·문의 (급한 순서)
+    const all = [...waiting("review"), ...waiting("inquiry")];
+    const urgent = L.sortByUrgency(all).filter((x) => x.reasons.length).slice(0, HOME_URGENT_MAX);
+    $("#h-urgent").innerHTML = !lists.review.length && !lists.inquiry.length
+      ? '<p class="empty">리뷰·문의를 불러오면 급한 것부터 여기 보여요.</p>'
+      : !urgent.length
+      ? `<p class="empty">급한 건이 없어요. 기다리는 ${all.length}개는 순서대로 답하면 돼요.</p>`
+      : urgent.map((x) => `
+        <button class="urgent-item" data-kind="${x.kind}" data-id="${esc(x.id)}">
+          <span class="pill ${x.kind}">${KIND_NAME[x.kind]}</span>
+          <span class="u-text"><b>${esc(x.id)}${x.rating ? ` · 별점 ${x.rating}점` : ""}</b> ${esc(x.text)}</span>
+          <span class="u-why">${x.reasons.filter((r) => !r.startsWith("별점")).slice(0, 3).map((r) => `<i>${esc(r)}</i>`).join("")}</span>
+          <span class="u-go">답글 쓰기 →</span>
+        </button>`).join("") +
+        (all.filter((x) => L.urgentReasons(x).length).length > HOME_URGENT_MAX
+          ? `<p class="muted small">급한 건이 더 있어요. 리뷰·문의 답글 화면에서 확인해 주세요.</p>` : "");
+
+    // 이번 리포트 요약
+    if (!report) {
+      $("#h-top").textContent = "-";
+      $("#h-top-sub").textContent = "리포트를 만들면 보여요";
+      $("#h-report-title").textContent = "이번 리포트";
+      $("#h-report").innerHTML = `<p class="empty">아직 만든 리포트가 없어요. 리포트를 만들면 불만 원인, 해 볼 일, 지난번과 달라진 점이 여기 보여요.</p>
+        <button class="btn primary small-btn" data-goto-view="report">리포트 만들러 가기</button>`;
+      return;
+    }
+    const complaints = L.complaintsOnly(L.aggregate(report.classifications));
+    const top = complaints[0];
+    $("#h-top").textContent = top ? top.category : "없음";
+    $("#h-top-sub").textContent = top ? `${top.count}건 · 리뷰 ${report.rows.length}건 중` : "불만 리뷰가 없어요";
+    const range = L.dateRange(report.rows);
+    $("#h-report-title").textContent = `이번 ${period} 리포트` + (range ? ` · ${fmtDate(range.from)} ~ ${fmtDate(range.to)}` : "");
+
+    const max = top?.count || 1;
+    const todos = report.todos.slice(0, 3);
+    const doneN = todos.filter((_, i) => report.done.includes(i)).length;
+    $("#h-report").innerHTML = `
+      <div class="h-block">
+        <b class="h-label">불만 원인 TOP 3</b>
+        ${complaints.slice(0, 3).map((x, i) => `
+          <div class="h-bar"><span>${i + 1}위 ${esc(x.category)}</span><i><em style="width:${(x.count / max) * 100}%"></em></i><span>${x.count}건</span></div>`).join("")
+          || '<p class="muted small">불만 원인이 없어요.</p>'}
+      </div>
+      <div class="h-block">
+        <b class="h-label">해 볼 일 ${doneN}/${todos.length} 완료</b>
+        <div class="h-progress"><em style="width:${todos.length ? (doneN / todos.length) * 100 : 0}%"></em></div>
+        <ul class="h-todos">${todos.map((t, i) => `<li class="${report.done.includes(i) ? "done" : ""}">${report.done.includes(i) ? "✓" : "○"} ${esc(t.title)}</li>`).join("")}</ul>
+      </div>
+      <div class="h-block">
+        <b class="h-label">지난번과 비교</b>
+        <p class="h-compare">${lastCompare ? esc(lastCompare.sentence) : $("#compare-result").textContent.trim() ? esc($("#compare-result").textContent.trim().slice(0, 80)) : "지난번과 비교하는 중…"}</p>
+      </div>`;
+  }
+
+  // 홈 안의 버튼: 화면 이동, 급한 리뷰·문의 열기
+  $("#view-home").addEventListener("click", (e) => {
+    const go = e.target.closest("[data-goto-view]");
+    if (go) return showView(go.dataset.gotoView);
+    const item = e.target.closest(".urgent-item");
+    if (item) {
+      showView(item.dataset.kind);
+      replyViews[item.dataset.kind === "review" ? 0 : 1].open(item.dataset.id);
+    }
+  });
+
+  // 시연용: 리뷰·문의 가상 데이터와 월간 리포트를 한 번에 채움
+  $("#home-fill").addEventListener("click", async () => {
+    const btn = $("#home-fill");
+    btn.disabled = true; btn.textContent = "채우는 중…";
+    try {
+      await replyViews[0].loadSample();
+      await replyViews[1].loadSample();
+      setPeriod("월간");
+      collapseInput(false);
+      if (await loadReportSample()) {
+        btn.textContent = isMock ? "리포트 만드는 중…" : "AI가 리포트를 만드는 중… (1분 안팎)";
+        await makeReport({ scroll: false });
+      }
+    } finally {
+      btn.disabled = false; btn.textContent = "가상 데이터로 한 번에 채우기";
+      renderHome();
+    }
+  });
+
   /* ---------------- 모드 표시 (모의 / AI) ---------------- */
   let isMock = true;
   async function loadStatus() {
@@ -893,4 +1016,5 @@
   fillSettingsForm();
   setPeriod("주간");
   replyViews.forEach((v) => v.render());  // 저장해 둔 리뷰·문의 목록을 처음부터 보여 줌
+  renderHome();
 })();
