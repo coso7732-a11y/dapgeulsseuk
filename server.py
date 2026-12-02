@@ -95,18 +95,43 @@ def mock_reply(payload):
 
 # ---------- 리포트 ----------
 
-def not_sample(rows):
-    """가상 리뷰 15행에 없는 리뷰 번호 목록 (모의 모드는 가상 데이터에만 샘플 결과가 있음)"""
-    sample_csv = {}
-    with open(DATA / "sample_reviews.csv", encoding="utf-8") as f:
+# 가상 데이터 2종: 주간 15행, 월간 40행. 이름 → (리뷰 CSV, 리포트·개선·홍보 샘플 결과 파일)
+SAMPLE_SETS = {
+    "weekly": {"csv": "sample_reviews.csv", "report": "sample_report.json",
+               "improve": "sample_improve.json", "promo": "sample_promo.json"},
+    "monthly": {"csv": "sample_reviews_monthly.csv", "report": "sample_report_monthly.json",
+                "improve": "sample_improve_monthly.json", "promo": "sample_promo_monthly.json"},
+}
+
+
+def read_sample_csv(name):
+    out = {}
+    with open(DATA / name, encoding="utf-8") as f:
         for line in f.read().strip().splitlines()[1:]:
             parts = line.split(",", 4)
-            sample_csv[parts[0]] = parts[4].strip()
-    return [r.get("review_id", "") for r in rows
-            if sample_csv.get(r.get("review_id")) != (r.get("리뷰내용") or "").strip()]
+            out[parts[0]] = parts[4].strip()
+    return out
 
 
-SAMPLE_ONLY = ("모의 모드의 샘플 결과는 '가상 데이터 불러오기'로 넣은 리뷰 15행에만 있어요. "
+def which_sample(rows):
+    """넣은 리뷰가 어느 가상 데이터에서 왔는지 (번호와 내용이 모두 맞아야 함). 아니면 None"""
+    if not rows:
+        return None
+    for name, files in SAMPLE_SETS.items():
+        sample = read_sample_csv(files["csv"])
+        if all(sample.get(r.get("review_id")) == (r.get("리뷰내용") or "").strip() for r in rows):
+            return name
+    return None
+
+
+def not_sample(rows):
+    """가상 데이터에 없는 리뷰 번호 목록 (예전 이름 그대로 둠)"""
+    if which_sample(rows):
+        return []
+    return [r.get("review_id", "") for r in rows]
+
+
+SAMPLE_ONLY = ("모의 모드의 샘플 결과는 '가상 데이터 불러오기'로 넣은 리뷰(주간 15행, 월간 40행)에만 있어요. "
                "다른 리뷰는 AI 모드에서 만들어집니다.")
 
 def mock_report(payload):
@@ -114,17 +139,16 @@ def mock_report(payload):
     if not rows:
         return 400, {"error": "리뷰가 없어요."}
 
-    sample = load_json("sample_report.json")
-    by_id = {c["review_id"]: c for c in sample["classifications"]}
-
-    unknown = not_sample(rows)
+    which = which_sample(rows)
+    unknown = [] if which else [r.get("review_id", "") for r in rows]
     if unknown:
         return 422, {
-            "error": "1단계(모의 모드)의 샘플 결과는 '가상 데이터 불러오기'로 넣은 15행에만 있어요. "
-                     "다른 리뷰는 2단계에서 AI가 분류합니다.",
+            "error": SAMPLE_ONLY,
             "unmatched": unknown[:10],
         }
 
+    sample = load_json(SAMPLE_SETS[which]["report"])
+    by_id = {c["review_id"]: c for c in sample["classifications"]}
     return 200, {
         "classifications": [by_id[r["review_id"]] for r in rows],
         "todos": sample["todos"],
@@ -138,12 +162,13 @@ def mock_report(payload):
 
 def mock_improve(payload):
     rows = payload.get("rows") or []
-    if not rows or not_sample(rows):
+    which = which_sample(rows)
+    if not which:
         return 422, {"error": SAMPLE_ONLY}
     # 근거 번호는 지금 넣은 리뷰와 불러온 문의에 있는 것만 남깁니다.
     valid = {r.get("review_id") for r in rows} | {str(q.get("id")) for q in payload.get("inquiries") or []}
     out = []
-    for s in load_json("sample_improve.json")["suggestions"]:
+    for s in load_json(SAMPLE_SETS[which]["improve"])["suggestions"]:
         ids = [x for x in s["evidence_ids"] if x in valid]
         if ids:
             out.append({**s, "evidence_ids": ids})
@@ -152,9 +177,10 @@ def mock_improve(payload):
 
 def mock_promo(payload):
     rows = payload.get("rows") or []
-    if not rows or not_sample(rows):
+    which = which_sample(rows)
+    if not which:
         return 422, {"error": SAMPLE_ONLY}
-    sample = load_json("sample_promo.json")
+    sample = load_json(SAMPLE_SETS[which]["promo"])
     sample.pop("_설명", None)
     return 200, {**sample, "mock": True}
 

@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _shared import send_json, server  # noqa: E402
 
-ALLOWED = {"sample_reviews.csv", "sample_inquiries.csv"}  # 이 두 파일만 보여 줌
+ALLOWED = {"sample_reviews.csv", "sample_reviews_monthly.csv", "sample_inquiries.csv"}  # 이 파일들만 보여 줌
 
 
 class handler(BaseHTTPRequestHandler):

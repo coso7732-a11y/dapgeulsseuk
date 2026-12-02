@@ -375,10 +375,17 @@
   let period = "주간";
   let report = null; // { rows, classifications, todos }
 
+  // 기간별 시연용 가상 데이터: 주간은 일주일치 15행, 월간은 한 달치 40행
+  const SAMPLE_BY_PERIOD = {
+    주간: { url: "/data/sample_reviews.csv", label: "가상 데이터 불러오기 (15행 · 일주일)", count: 15 },
+    월간: { url: "/data/sample_reviews_monthly.csv", label: "가상 데이터 불러오기 (40행 · 한 달)", count: 40 },
+  };
+
   function setPeriod(p) {
     period = p;
     $$(".period-btn").forEach((b) => b.classList.toggle("active", b.dataset.period === p));
     $("#report-title").textContent = `${p} 리뷰 리포트`;
+    $("#load-sample").textContent = SAMPLE_BY_PERIOD[p].label;
   }
   $$(".period-btn").forEach((b) => b.addEventListener("click", () => {
     setPeriod(b.dataset.period);
@@ -391,11 +398,12 @@
 
   $("#load-sample").addEventListener("click", async () => {
     try {
-      const res = await fetch("/data/sample_reviews.csv");
+      const sample = SAMPLE_BY_PERIOD[period];
+      const res = await fetch(sample.url);
       if (!res.ok) throw new Error();
       $("#csv-input").value = (await res.text()).trim();
       showErrors([]);
-      toast("가상 리뷰 15행을 불러왔어요");
+      toast(`${period} 가상 리뷰 ${sample.count}행을 불러왔어요`);
     } catch {
       showErrors(["가상 데이터를 불러오지 못했어요. 서버가 켜져 있는지 확인해 주세요."]);
     }
