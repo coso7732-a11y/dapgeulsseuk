@@ -288,3 +288,22 @@ tr.need-check td { background: var(--alert-bg); }
 
 /* 리포트 맨 아래 작은 다운받기 버튼 */
 .download-line { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+/* 답글 화면 윗줄: 파일 넣기 + 숫자 카드 3개를 한 줄로, 작게 */
+.top-row { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; align-items: stretch; }
+.top-row .stat { padding: 14px 18px; justify-content: center; }
+.top-row .stat span { font-size: 13px; }
+.top-row .stat b { font-size: 24px; }
+.top-row .file-card { margin: 0; padding: 14px 18px; }
+.top-row .file-card h2 { font-size: 16px; margin: 0 0 2px; }
+.top-row .file-card .muted.small { margin: 0 0 8px; font-size: 12px; }
+.top-row .file-card .privacy { font-size: 12px; padding: 4px 10px; margin: 0; }
+.top-row .file-card .row-btns { margin-top: 10px; gap: 6px; }
+.top-row .file-card .btn { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+@media (max-width: 900px) {
+  .top-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .top-row .file-card { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .top-row { grid-template-columns: 1fr; }
+}

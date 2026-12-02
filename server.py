@@ -103,6 +103,8 @@ SAMPLE_SETS = {
                 "improve": "sample_improve_monthly.json", "promo": "sample_promo_monthly.json"},
     # '지난 기간과 비교' 시연용 10월 데이터 (리포트만 있음)
     "prev_monthly": {"csv": "sample_reviews_prev_month.csv", "report": "sample_report_prev_month.json"},
+    # '지난주보다 이렇게 변했어요' 시연용 지난주(11월 9일~15일) 데이터 (리포트만 있음)
+    "prev_weekly": {"csv": "sample_reviews_prev_week.csv", "report": "sample_report_prev_week.json"},
 }
 
 

@@ -28,7 +28,18 @@
       <h1 data-r="title"></h1>
       <p class="sub" data-r="sub"></p>
 
-      <div class="stats">
+      <!-- 파일 넣기 + 숫자 카드 3개를 한 줄로 -->
+      <div class="top-row">
+        <div class="card file-card">
+          <h2 data-r="file-title"></h2>
+          <p class="muted small" data-r="file-cols"></p>
+          <p class="privacy">이름·전화번호·주소는 지우고 넣어 주세요.</p>
+          <div class="row-btns">
+            <label class="btn primary file-btn">CSV 파일 올리기<input type="file" data-r="file" accept=".csv,text/csv" hidden></label>
+            <button class="btn ghost" data-r="load-sample"></button>
+          </div>
+          <ul class="errors" data-r="errors" aria-live="polite"></ul>
+        </div>
         <div class="stat"><span>답글 대기</span><b data-r="stat-wait">0개</b></div>
         <div class="stat"><span>답글 완료</span><b data-r="stat-done">0개</b></div>
         <div class="stat"><span>직접 채워야 할 곳이 있는 답글</span><b data-r="stat-fill">0개</b></div>
@@ -36,17 +47,6 @@
 
       <div class="cols">
         <div class="col-left">
-          <div class="card">
-            <h2 data-r="file-title"></h2>
-            <p class="muted small" data-r="file-cols"></p>
-            <p class="privacy">이름·전화번호·주소는 지우고 넣어 주세요.</p>
-            <div class="row-btns">
-              <label class="btn primary file-btn">CSV 파일 올리기<input type="file" data-r="file" accept=".csv,text/csv" hidden></label>
-              <button class="btn ghost" data-r="load-sample"></button>
-            </div>
-            <ul class="errors" data-r="errors" aria-live="polite"></ul>
-          </div>
-
           <div class="list-head">
             <h3 class="list-title" data-r="list-title"></h3>
             <div class="list-actions">

@@ -613,12 +613,18 @@
   }
 
   // 리포트를 만들면 지난 리포트와 달라진 점을 바로 보여 줌
-  // - 월간 가상 데이터(11월 40행)면: 시연용 10월 가상 데이터와 비교
+  // - 가상 데이터(주간 15행·월간 40행)면: 시연용 지난주·지난달 가상 데이터와 비교
   // - 그 밖에는: 이 브라우저에 저장된 같은 종류(주간↔주간, 월간↔월간)의 가장 최근 지난 리포트와 비교
-  let compareRun = 0;  // 비교를 여러 번 눌러도 마지막 결과만 보이게 하는 번호
+  let compareRun = 0;  // 리포트를 여러 번 만들어도 마지막 결과만 보이게 하는 번호
 
-  function isMonthlySample() {
-    return period === "월간" && report.rows.length === 40 && report.rows.every((r) => /^M\d+$/.test(r.review_id));
+  const PREV_SAMPLE = {
+    주간: { url: "/data/sample_reviews_prev_week.csv", count: 15, id: /^R\d+$/, name: "지난주", loading: "지난주 리포트를 불러오는 중…" },
+    월간: { url: "/data/sample_reviews_prev_month.csv", count: 40, id: /^M\d+$/, name: "지난달(10월)", loading: "지난달 리포트를 불러오는 중…" },
+  };
+
+  function prevSampleFor() {
+    const p = PREV_SAMPLE[period];
+    return p && report.rows.length === p.count && report.rows.every((r) => p.id.test(r.review_id)) ? p : null;
   }
 
   async function resetCompare() {
@@ -629,14 +635,15 @@
     const cur = currentReportInfo();
     $("#compare-title").textContent = period === "월간" ? "지난달보다 이렇게 변했어요" : "지난주보다 이렇게 변했어요";
 
-    if (isMonthlySample()) {
-      $("#compare-result").innerHTML = `<p class="muted small">${isMock ? "지난달 리포트를 불러오는 중…" : "지난달(10월) 리뷰를 분석하는 중… (1분 안팎)"}</p>`;
+    const sample = prevSampleFor();
+    if (sample) {
+      $("#compare-result").innerHTML = `<p class="muted small">${isMock ? sample.loading : `${sample.name} 리뷰를 분석하는 중… (1분 안팎)`}</p>`;
       try {
-        const res = await fetch("/data/sample_reviews_prev_month.csv");
-        if (!res.ok) throw new Error("지난달(10월) 가상 데이터를 불러오지 못했어요.");
+        const res = await fetch(sample.url);
+        if (!res.ok) throw new Error(`${sample.name} 가상 데이터를 불러오지 못했어요.`);
         const { rows, errors } = L.validateCSV(await res.text());
         if (errors.length) throw new Error(errors[0]);
-        const data = await postJSON("/api/report", { rows, period: "월간" });
+        const data = await postJSON("/api/report", { rows, period });
         if (run !== compareRun) return;
         const range = L.dateRange(rows);
         renderCompare({
