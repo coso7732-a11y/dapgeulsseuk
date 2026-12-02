@@ -389,8 +389,20 @@
   }
   $$(".period-btn").forEach((b) => b.addEventListener("click", () => {
     setPeriod(b.dataset.period);
+    collapseInput(false);  // 기간을 바꾸면 새 데이터를 넣을 수 있게 펼침
     if (report) { renderReport(); resetCompare(); }
   }));
+
+  // 리포트를 만들면 'CSV 넣기' 카드를 한 줄로 접어서 결과가 바로 보이게 함
+  function collapseInput(on) {
+    $("#input-card").classList.toggle("collapsed", on);
+    if (on && report) {
+      const range = L.dateRange(report.rows);
+      $("#input-summary").innerHTML = `<b>리뷰 ${report.rows.length}건</b>으로 만든 ${esc(period)} 리포트` +
+        (range ? ` · ${esc(fmtDate(range.from))} ~ ${esc(fmtDate(range.to))}` : "");
+    }
+  }
+  $("#input-open").addEventListener("click", () => collapseInput(false));
 
   function showErrors(list) {
     $("#csv-errors").innerHTML = list.map((e) => `<li>${esc(e)}</li>`).join("");
@@ -439,6 +451,7 @@
       $("#report-result").hidden = false;
       fitTableRows();
       tableBox.scrollTop = 0;
+      collapseInput(true);
       $("#report-result").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
       showErrors([err.message]);
@@ -477,10 +490,9 @@
     // 불만 원인 순위 (= 원인별 요약: 원인, 개수, 해당 리뷰 번호)
     const max = complaints[0]?.count || 1;
     $("#r-bars").innerHTML = complaints.map((x, i) => `
-      <div class="bar-item">
+      <div class="bar-item" title="해당 리뷰: ${esc(x.ids.join(", "))}">
         <div class="bar-head"><span>${i + 1}위 ${esc(x.category)}</span><span>${x.count}건</span></div>
         <div class="bar"><i style="width:${(x.count / max) * 100}%"></i></div>
-        <div class="bar-ids">해당 리뷰: ${x.ids.map(esc).join(", ")}</div>
       </div>`).join("") || '<p class="empty">불만 원인이 없어요.</p>';
     const others = summary.filter((x) => L.NON_COMPLAINT.includes(x.category));
     $("#r-others").textContent = others.map((x) => `${x.category} ${x.count}건 (${x.ids.join(", ")})`).join(" · ");

@@ -102,32 +102,39 @@
         </div>
       </div>
 
-      <div class="card">
-        <h2>리뷰 CSV 넣기</h2>
-        <p class="muted small">열 5개가 이 순서로 있어야 해요: review_id, 작성일, 상품군, 별점, 리뷰내용</p>
-        <p class="privacy">이름·전화번호·주소는 지우고 넣어 주세요.</p>
-        <textarea id="csv-input" rows="6" placeholder="review_id,작성일,상품군,별점,리뷰내용&#10;R01,2026-11-16,주방용품,5,잘 받았어요"></textarea>
-        <div class="row-btns">
-          <button class="btn ghost" id="load-sample">가상 데이터 불러오기 (15행)</button>
-          <label class="btn ghost file-btn">CSV 파일 올리기<input type="file" id="csv-file" accept=".csv,text/csv" hidden></label>
-          <button class="btn primary" id="make-report">리포트 만들기</button>
+      <div class="card input-card" id="input-card">
+        <div class="input-collapsed">
+          <span id="input-summary"></span>
+          <button class="link-btn" id="input-open">데이터 바꾸기</button>
         </div>
-        <ul class="errors" id="csv-errors" aria-live="polite"></ul>
+        <div class="input-body">
+          <h2>리뷰 CSV 넣기</h2>
+          <p class="muted small">열 5개가 이 순서로 있어야 해요: review_id, 작성일, 상품군, 별점, 리뷰내용</p>
+          <p class="privacy">이름·전화번호·주소는 지우고 넣어 주세요.</p>
+          <textarea id="csv-input" rows="3" placeholder="review_id,작성일,상품군,별점,리뷰내용&#10;R01,2026-11-16,주방용품,5,잘 받았어요"></textarea>
+          <div class="row-btns">
+            <button class="btn ghost" id="load-sample">가상 데이터 불러오기 (15행)</button>
+            <label class="btn ghost file-btn">CSV 파일 올리기<input type="file" id="csv-file" accept=".csv,text/csv" hidden></label>
+            <button class="btn primary" id="make-report">리포트 만들기</button>
+          </div>
+          <ul class="errors" id="csv-errors" aria-live="polite"></ul>
+        </div>
       </div>
 
       <div id="report-result" hidden>
-        <div class="stats">
+        <!-- 1줄: 한눈에 보기 + 숫자 3개 -->
+        <div class="report-top">
+          <div class="summary-box">
+            <b>한눈에 보기</b>
+            <p id="r-summary"></p>
+          </div>
           <div class="stat"><span>받은 리뷰</span><b id="r-count">0건</b></div>
           <div class="stat"><span>평균 별점</span><b id="r-avg">0점</b></div>
-          <div class="stat"><span>사람 확인 필요</span><b id="r-check">0건</b><small class="muted">복합·판단불가 리뷰</small></div>
+          <div class="stat"><span>사람 확인 필요</span><b id="r-check">0건</b><small class="muted">복합·판단불가</small></div>
         </div>
 
-        <div class="summary-box">
-          <b>한눈에 보기</b>
-          <p id="r-summary"></p>
-        </div>
-
-        <div class="cols">
+        <!-- 2줄: 원인 순위 · 해 볼 일 · 지난번과 비교 -->
+        <div class="report-grid">
           <div class="card">
             <h2>불만 원인 순위</h2>
             <div id="r-bars"></div>
@@ -137,8 +144,14 @@
             <h2>이번에 해 볼 일 3가지</h2>
             <div id="r-todos"></div>
           </div>
+          <div class="card" id="compare-card">
+            <h2 id="compare-title">지난번보다 이렇게 변했어요</h2>
+            <ul class="errors" id="compare-errors" aria-live="polite"></ul>
+            <div id="compare-result"></div>
+          </div>
         </div>
 
+        <!-- 3줄: 리뷰별 분류표 -->
         <div class="card">
           <div class="table-head">
             <h2>리뷰별 분류표</h2>
@@ -152,18 +165,11 @@
           </div>
         </div>
 
-        <div class="check-line" id="r-checkline"></div>
-        <div class="notice">원인은 AI가 리뷰 내용을 보고 추정한 거예요. 실제 원인은 사장님이 한 번 더 확인해 주세요.</div>
-        <p class="muted small" id="r-mock-note"></p>
-
-        <!-- 지난 리포트와 달라진 점 (리포트를 만들면 바로 보임) -->
-        <div class="card" id="compare-card">
-          <h2 id="compare-title">지난번보다 이렇게 변했어요</h2>
-          <ul class="errors" id="compare-errors" aria-live="polite"></ul>
-          <div id="compare-result"></div>
-        </div>
-
-        <div class="download-line">
+        <div class="report-foot">
+          <div>
+            <div class="check-line" id="r-checkline"></div>
+            <p class="muted small">⚠ 원인은 AI가 리뷰 내용을 보고 추정한 거예요. 실제 원인은 한 번 더 확인해 주세요. <span id="r-mock-note"></span></p>
+          </div>
           <button class="btn ghost small-btn" id="download-report">⬇ 리포트 다운받기 (.txt)</button>
         </div>
       </div>

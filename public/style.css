@@ -339,3 +339,66 @@ tr.need-check td { background: var(--alert-bg); }
   .boost-grid { grid-template-columns: 1fr; }
 }
 .boost-grid .small-btn { min-height: 30px; padding: 3px 10px; font-size: 12px; flex: none; }
+
+/* 리포트 화면을 한눈에: 입력 카드 접기 · 윗줄 요약 · 3칸 배치 */
+.input-card { padding: 18px 22px; }
+.input-card h2 { font-size: 17px; margin-bottom: 4px; }
+.input-card .muted.small { margin: 0 0 8px; }
+.input-card .privacy { font-size: 12px; padding: 4px 10px; margin-bottom: 8px; }
+.input-card textarea { font-size: 13px; }
+.input-card .row-btns { margin-top: 10px; }
+.input-card .btn { min-height: 38px; padding: 6px 14px; font-size: 14px; }
+.input-collapsed { display: none; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.input-card.collapsed { padding: 10px 18px; margin-bottom: 16px; }
+.input-card.collapsed .input-collapsed { display: flex; }
+.input-card.collapsed .input-body { display: none; }
+.input-collapsed .link-btn { padding: 0; }
+
+.report-top { display: grid; grid-template-columns: minmax(0, 2.4fr) repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.report-top .summary-box { margin: 0; padding: 14px 18px; }
+.report-top .summary-box p { font-size: 15px; line-height: 1.5; margin-top: 4px; }
+.report-top .stat { padding: 12px 16px; justify-content: center; }
+.report-top .stat span { font-size: 13px; }
+.report-top .stat b { font-size: 24px; }
+.report-top .stat small { font-size: 11px; }
+
+.report-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; margin-bottom: 16px; }
+.report-grid .card { margin: 0; padding: 16px 18px; }
+.report-grid h2 { font-size: 16px; margin-bottom: 10px; }
+.report-grid .bar-item { margin-bottom: 8px; cursor: help; }
+.report-grid .bar-head { font-size: 13px; }
+.report-grid .bar { height: 7px; margin: 4px 0 0; }
+.report-grid #r-others { margin: 10px 0 0; font-size: 12px; }
+.report-grid .todo { padding: 10px 12px; margin-bottom: 8px; border-radius: 10px; }
+.report-grid .todo b { font-size: 13px; }
+.report-grid .todo p { font-size: 12px; margin: 2px 0 6px; }
+.report-grid .todo .btn { min-height: 28px; padding: 2px 10px; font-size: 12px; }
+.report-grid .compare-summary { margin: 0 0 8px; padding: 10px 12px; }
+.report-grid .compare-summary b { font-size: 12px; }
+.report-grid .compare-summary p { font-size: 13px; margin: 2px 0 0; }
+.report-grid .compare-table { font-size: 12px; }
+.report-grid .compare-table th, .report-grid .compare-table td { padding: 5px 6px; }
+.report-grid #compare-result > .muted.small { font-size: 11px; margin: 8px 0 0; }
+
+#view-report .card .table-head h2 { font-size: 16px; }
+.report-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.report-foot .check-line { margin: 0 0 4px; font-size: 12px; padding: 6px 10px; }
+.report-foot p { margin: 0; font-size: 12px; }
+.report-foot .btn { flex: none; }
+
+@media (max-width: 1100px) {
+  .report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-grid #compare-card { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+  .report-top { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .report-top .summary-box { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .report-grid { grid-template-columns: 1fr; }
+  .report-foot { flex-direction: column; }
+}
+@media (max-width: 480px) {
+  .report-top { grid-template-columns: 1fr; }
+}
+.report-foot .btn { min-height: 32px; padding: 4px 12px; font-size: 13px; }
