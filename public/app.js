@@ -220,14 +220,50 @@
       el("stat-fill").textContent = items.filter((x) => L.hasBlank(x.draft)).length + "개";
     }
 
+    // ② 초안이 없는 대기 건을 차례로 만들기 (도중에 멈출 수 있음)
+    let batch = null;  // 진행 중이면 { done, total, stop }
+    const todo = () => items.filter((x) => !x.draft && x.status !== "done");
+
+    function renderMakeAll() {
+      const b = el("make-all");
+      if (batch) { b.hidden = false; b.textContent = `멈추기 (${batch.done}/${batch.total} 만드는 중)`; return; }
+      const n = todo().length;
+      b.hidden = n < 2;  // 2건 이상일 때만 보여 줌
+      b.textContent = `초안 없는 ${n}개 한 번에 만들기`;
+    }
+
+    el("make-all").addEventListener("click", async () => {
+      if (batch) { batch.stop = true; el("make-all").textContent = "멈추는 중…"; return; }
+      const list = todo();
+      if (!list.length) return;
+      batch = { done: 0, total: list.length, stop: false };
+      showErrors([]);
+      renderMakeAll();
+      let failed = null;
+      for (const x of list) {
+        if (batch.stop) break;
+        try { await makeDraft(x); } catch (err) { failed = err; break; }
+        batch.done += 1;
+        if (!selectedId) selectedId = x.id;
+        render();
+      }
+      const { done, total, stop } = batch;
+      batch = null;
+      render();
+      if (failed) { showErrors([`${done}개까지 만들고 멈췄어요: ${failed.message}`]); toast("중간에 멈췄어요"); }
+      else toast(stop ? `${done}개 만들고 멈췄어요` : `${total}개 초안을 모두 만들었어요`);
+    });
+
     function renderList() {
       el("clear").hidden = !items.length;
+      renderMakeAll();
       el("list").innerHTML = !items.length ? `<p class="empty">${esc(cfg.empty)}</p>` :
         items.map((x) => `
         <button class="review-item ${x.id === selectedId ? "selected" : ""}" data-id="${esc(x.id)}">
           <div class="meta">
             <b>${x.rating ? `별점 ${x.rating}점` : esc(x.group)}<span class="id">${esc(x.id)} · ${esc(x.date)}</span></b>
             <span>
+              ${L.findRiskyPromises(x.draft, settings).length && x.status !== "done" ? '<span class="pill risky">약속 확인</span>' : ""}
               ${L.hasBlank(x.draft) && x.status !== "done" ? '<span class="pill fill">채울 곳 있음</span>' : ""}
               <span class="pill ${x.status === "done" ? "done" : ""}">${x.status === "done" ? "답글 완료" : "답글 대기"}</span>
             </span>
@@ -244,6 +280,10 @@
       el("banned").hidden = !banned.length;
       el("banned").textContent = banned.length ? `쓰고 싶지 않은 표현이 들어 있어요: ${banned.join(", ")}` : "";
       el("fill").hidden = !L.hasBlank(text);
+      const risky = L.findRiskyPromises(text, settings);
+      el("risky").hidden = !risky.length;
+      el("risky").textContent = risky.length
+        ? `⚠ 가게 규정에 없는 약속일 수 있어요: ${risky.map((w) => `‘${w.replace(/\s?드$/, "")}’`).join(", ")} — 올리기 전에 규정과 맞는지 꼭 확인해 주세요.` : "";
     }
 
     function renderPanel() {
@@ -272,15 +312,21 @@
       tone = chip.dataset.tone; selectChip(el("tones"), tone);
     });
 
+    // 리뷰·문의 한 건의 초안 만들기 (한 건 버튼과 '한 번에 만들기'가 같이 씀)
+    async function makeDraft(x) {
+      const data = await postJSON("/api/reply", { kind, text: x.text, rating: x.rating, tone, store: settings });
+      x.draft = data.draft; x.note = data.note || (data.topic ? `AI가 본 주제: ${data.topic}` : ""); x.status = "wait";
+      save();
+    }
+
     el("make").addEventListener("click", async () => {
       const x = selected(); if (!x) return;
       const btn = el("make");
       btn.disabled = true; btn.textContent = isMock ? "만드는 중…" : "AI가 쓰는 중… (10초 안팎)";
       try {
-        const data = await postJSON("/api/reply", { kind, text: x.text, rating: x.rating, tone, store: settings });
+        await makeDraft(x);
         showErrors([]);
-        x.draft = data.draft; x.note = data.note || (data.topic ? `AI가 본 주제: ${data.topic}` : ""); x.status = "wait";
-        save(); render();
+        render();
       } catch (err) {
         showErrors([err.message]); toast(err.message);
       } finally {
@@ -308,7 +354,19 @@
       selectedId = next.id; render();
     });
 
-    return { render };
+    // ④ 리포트 표에서 리뷰 번호를 누르면: 목록에 없으면 추가하고, 골라서 보여 줌
+    function focus(row) {
+      const id = row[cfg.columns[0]];
+      if (!items.some((x) => x.id === id)) {
+        items.push({ id, date: row.작성일, group: row.상품군, rating: row.별점 ? Number(row.별점) : null,
+          text: row[cfg.textCol], draft: "", status: "wait" });
+        save();
+      }
+      selectedId = id;
+      render();
+    }
+
+    return { render, focus };
   }
 
   const replyViews = [setupReplyView("review"), setupReplyView("inquiry")];
@@ -365,7 +423,7 @@
     btn.textContent = isMock ? "만드는 중…" : `AI가 분석하는 중… (리뷰 ${rows.length}개, 1분 안팎)`;
     try {
       const data = await postJSON("/api/report", { rows, period });
-      report = { rows, classifications: data.classifications, todos: data.todos || [], mock: data.mock, missing: data.missing || [] };
+      report = { rows, classifications: data.classifications, todos: data.todos || [], mock: data.mock, fallback: data.fallback, missing: data.missing || [] };
       renderReport();
       resetNextSteps();
       $("#report-result").hidden = false;
@@ -433,7 +491,7 @@
       const r = byId[c.review_id] || {};
       const flag = L.isComplex(c) ? "복합" : c.categories.includes("판단불가") ? "판단불가" : "";
       return `<tr class="${flag ? "need-check" : ""}">
-        <td>${esc(c.review_id)}</td><td>${esc(r.상품군)}</td><td>${esc(r.별점)}</td>
+        <td><button class="link-btn id-link" data-goto-review="${esc(c.review_id)}" title="이 리뷰의 답글 쓰러 가기">${esc(c.review_id)}</button></td><td>${esc(r.상품군)}</td><td>${esc(r.별점)}</td>
         <td>${c.categories.map(esc).join(", ")}</td><td>${esc(c.reason)}</td>
         <td>${flag ? `<span class="check-flag">⚠ ${flag}</span>` : "-"}</td></tr>`;
     }).join("");
@@ -445,7 +503,9 @@
       `복합 ${check.complexIds.join(", ") || "없음"} · 판단불가 ${check.unknownIds.join(", ") || "없음"} → ` +
       (check.pass ? '<span class="pass">합계 통과</span>' : '<span class="fail">합계 불일치, 직접 확인 필요</span>');
 
-    $("#r-mock-note").textContent = report.mock
+    $("#r-mock-note").textContent = report.fallback
+      ? "AI 연결이 지금 안 돼서, 미리 만든 샘플 결과를 보여 드려요. 개수·합계·평균은 화면이 직접 셌어요."
+      : report.mock
       ? "1단계 모의 모드: 분류·근거·할 일은 미리 만든 샘플이에요. 개수·합계·평균은 화면이 직접 셌어요."
       : "분류·근거·할 일은 AI가 만들었어요. 개수·합계·평균은 화면이 직접 셌어요." +
         (report.missing.length ? ` AI가 빠뜨린 리뷰 ${report.missing.join(", ")}는 '판단불가'로 두었어요. 직접 확인해 주세요.` : "");
@@ -487,6 +547,15 @@
     if (!report) return;
     await copyText(reportText());
     toast("리포트를 복사했어요");
+  });
+
+  // ④ 리포트 분류표의 리뷰 번호 → 리뷰 답글 화면
+  $("#r-table").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-goto-review]"); if (!b || !report) return;
+    const row = report.rows.find((r) => r.review_id === b.dataset.gotoReview); if (!row) return;
+    replyViews[0].focus(row);
+    showView("review");
+    toast(`${row.review_id} 리뷰의 답글 화면이에요`);
   });
 
   /* ---------------- 리포트 다음 단계: 상세페이지 개선 문구(예방) · 칭찬 리뷰 홍보 문구(홍보) ---------------- */
@@ -586,7 +655,7 @@
         ${copyBtn("improve", s.copy, "문구 복사")}
       </div>`).join("") + `
       <div class="notice">AI가 리뷰를 보고 만든 제안이에요. 실제 상품 정보와 맞는지 확인하고 고쳐서 올려 주세요.</div>
-      <p class="muted small">${data.mock ? "모의 모드: 미리 만든 샘플 제안이에요. " : ""}근거 번호에 마우스를 올리면 원문이 보여요.</p>
+      <p class="muted small">${data.fallback ? data.note + " " : data.mock ? "모의 모드: 미리 만든 샘플 제안이에요. " : ""}근거 번호에 마우스를 올리면 원문이 보여요.</p>
       ${copyBtn("improve", all, "개선 문구 전체 복사")}`;
   }
 
@@ -606,7 +675,7 @@
       ${block("고객이 꼽은 장점 (상세페이지)", data.detail_copy)}
       ${block("SNS 문구", data.sns)}
       <div class="notice">홍보에 쓰기 전에 사실과 맞는지 확인해 주세요. 리뷰 문장을 그대로 옮기지 않았지만, 고객 리뷰를 광고에 활용할 때의 규정은 확인이 필요해요.</div>
-      <p class="muted small">${data.mock ? "모의 모드: 미리 만든 샘플 문구예요. " : ""}'칭찬'으로 분류된 리뷰만 썼어요.</p>
+      <p class="muted small">${data.fallback ? data.note + " " : data.mock ? "모의 모드: 미리 만든 샘플 문구예요. " : ""}'칭찬'으로 분류된 리뷰만 썼어요.</p>
       ${copyBtn("promo", all, "홍보 문구 전체 복사")}`;
   }
 
@@ -643,4 +712,5 @@
   loadStatus();
   fillSettingsForm();
   setPeriod("주간");
+  replyViews.forEach((v) => v.render());  // 저장해 둔 리뷰·문의 목록을 처음부터 보여 줌
 })();

@@ -161,13 +161,29 @@
     return (bannedCsv || "").split(",").map((w) => w.trim()).filter((w) => w && text.includes(w));
   }
 
+  // 가게 규정에 없으면 함부로 쓰면 안 되는 '약속' 표현 (③ 위험한 약속 경고)
+  const RISKY_PHRASES = [
+    "환불해 드", "환불해드", "환불 처리해 드", "전액 환불", "보상해 드", "보상해드", "보상", "배상",
+    "무료로", "무상", "쿠폰", "적립금", "포인트", "할인해 드", "새 상품으로", "다시 보내 드", "재발송",
+    "100%", "무조건", "책임지",
+  ];
+
+  /**
+   * 초안에 있는 약속 표현 중, 가게 규정(교환·환불 안내 + 배송 안내)에 없는 것을 찾습니다.
+   * 예: 규정에 '쿠폰' 이야기가 없는데 초안에 "쿠폰을 드릴게요"가 있으면 → ["쿠폰"]
+   */
+  function findRiskyPromises(text, settings) {
+    const policy = [(settings || {}).exchangePolicy, (settings || {}).shippingPolicy].join(" ");
+    return RISKY_PHRASES.filter((w) => (text || "").includes(w) && !policy.includes(w));
+  }
+
   /** [대괄호] 빈자리가 있는지 */
   function hasBlank(text) { return /\[[^\]]+\]/.test(text || ""); }
 
   const api = {
     REQUIRED_COLUMNS, INQUIRY_COLUMNS, CATEGORIES, NON_COMPLAINT,
     parseCSV, validateCSV, aggregate, complaintsOnly, isComplex, needsCheck,
-    checkTotals, averageRating, dateRange, findBanned, hasBlank,
+    checkTotals, averageRating, dateRange, findBanned, hasBlank, findRiskyPromises,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Logic = api;

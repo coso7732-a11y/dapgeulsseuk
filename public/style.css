@@ -261,3 +261,9 @@ tr.need-check td { background: var(--alert-bg); }
 @media (max-width: 480px) {
   .stats { grid-template-columns: 1fr; }
 }
+
+/* 시연 다듬기: 한 번에 만들기 · 약속 경고 · 리포트 → 답글 */
+.list-actions { display: flex; align-items: center; gap: 10px; }
+.msg.risky { color: var(--alert); background: var(--alert-bg); padding: 8px 10px; border-radius: 8px; font-weight: 600; }
+.pill.risky { background: var(--alert-bg); color: var(--alert); }
+.id-link { font-weight: 700; color: var(--primary); text-decoration: underline; padding: 0; }

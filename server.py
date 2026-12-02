@@ -165,8 +165,29 @@ if MOCK:
               "/api/improve": mock_improve, "/api/promo": mock_promo}
 else:
     import ai
-    ROUTES = {"/api/reply": ai.ai_reply, "/api/report": ai.ai_report,
-              "/api/improve": ai.ai_improve, "/api/promo": ai.ai_promo}
+
+    # 시연 안전장치: AI가 키·결제·사용량·연결 문제로 실패하면 미리 만든 샘플 결과로 대신 답합니다.
+    # (입력 내용이 잘못된 경우나 AI가 거절한 경우는 그대로 오류를 보여 줌)
+    FALLBACK_STATUSES = {401, 403, 429, 500, 502, 503}
+    FALLBACK_NOTE = "AI 연결이 지금 안 돼서, 미리 만든 샘플 결과를 보여 드려요."
+
+    def with_fallback(ai_fn, mock_fn):
+        def run(payload):
+            status, body = ai_fn(payload)
+            if status not in FALLBACK_STATUSES:
+                return status, body
+            m_status, m_body = mock_fn(payload)
+            if m_status != 200:
+                return status, body  # 샘플로도 못 만들면 원래 AI 오류를 보여 줌
+            print(f"[시연 안전장치] AI 오류 {status} → 샘플 결과로 대신함")
+            return 200, {**m_body, "mock": True, "fallback": True, "note": FALLBACK_NOTE,
+                         "aiError": body.get("error", "")}
+        return run
+
+    ROUTES = {"/api/reply": with_fallback(ai.ai_reply, mock_reply),
+              "/api/report": with_fallback(ai.ai_report, mock_report),
+              "/api/improve": with_fallback(ai.ai_improve, mock_improve),
+              "/api/promo": with_fallback(ai.ai_promo, mock_promo)}
 
 # 소개 페이지 폼 3개 (모의 모드·AI 모드 모두 같은 저장 기능을 씀)
 import forms  # noqa: E402
