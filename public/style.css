@@ -453,3 +453,18 @@ tr.need-check td { background: var(--alert-bg); }
   .u-go { display: none; }
   .urgent-item { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "pill text" "pill why"; }
 }
+
+/* 목록 머리줄: '받은 리뷰' 제목과 작은 버튼들이 줄바꿈 없이 한 줄로 */
+.reply-view .list-head { align-items: center; gap: 8px; margin: 20px 0 10px; }
+.reply-view .list-title { margin: 0; white-space: nowrap; font-size: 17px; }
+.reply-view .list-actions { gap: 8px; flex-wrap: nowrap; }
+.reply-view .list-actions .link-btn { white-space: nowrap; font-size: 13px; padding: 0; }
+.make-all-btn {
+  white-space: nowrap; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  padding: 5px 12px; border-radius: 999px; border: 1px solid var(--primary);
+  background: var(--card); color: var(--primary); transition: background .2s, color .2s;
+}
+.make-all-btn:hover { background: var(--primary); color: #fff; }
+.make-all-btn.running { border-color: var(--alert); color: var(--alert); }
+.make-all-btn.running:hover { background: var(--alert); color: #fff; }
+.pill { white-space: nowrap; }

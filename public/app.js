@@ -228,10 +228,17 @@
 
     function renderMakeAll() {
       const b = el("make-all");
-      if (batch) { b.hidden = false; b.textContent = `멈추기 (${batch.done}/${batch.total} 만드는 중)`; return; }
+      if (batch) {
+        b.hidden = false; b.classList.add("running");
+        b.textContent = `■ 멈추기 ${batch.done}/${batch.total}`;
+        b.title = "누르면 지금 만드는 것까지만 만들고 멈춰요";
+        return;
+      }
       const n = todo().length;
       b.hidden = n < 2;  // 2건 이상일 때만 보여 줌
-      b.textContent = `초안 없는 ${n}개 한 번에 만들기`;
+      b.classList.remove("running");
+      b.textContent = `✨ ${n}개 한 번에 초안`;
+      b.title = `아직 초안이 없는 ${cfg.unit} ${n}개의 답글 초안을 차례로 만들어요. 도중에 멈출 수 있어요.`;
     }
 
     el("make-all").addEventListener("click", async () => {
